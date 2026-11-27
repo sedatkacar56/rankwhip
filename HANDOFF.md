@@ -1,0 +1,60 @@
+# Family Race - handoff for another AI (written 2026-11-26 by the Trainer AI)
+
+Read this first, then README.md. Owner writes short broken English: answer short and plain, lead with the answer, say what is a guess, tables are fine.
+
+## What it is
+Multiplayer web game, a copy of the owner's "Training Race" tool for the family. Everyone writes a secret training (exactly `distance` whole numbers adding up to 100), the host starts one race, everybody watches the same race.
+- Live: https://family-horse.onrender.com (Render free plan, auto-deploys from GitHub `main`)
+- Repo: sedatkacar56/family_horse (it was public; owner asked about making it private - Render then needs the Render GitHub app access to the repo)
+- Local: `python3 server.py` (PORT env var, default 8000). No libraries. Python 3.9+. Never kill other processes on the owner's Mac (other agents use local ports): use a random free port and kill only your own server.
+- Push: `git push origin main` works from the owner's Mac (credentials are already stored). Commit with `-c user.name=... -c user.email=...` as before. Render deploys 2-3 minutes after a push.
+
+## Files
+| File | What |
+|---|---|
+| `server.py` | all logic + API + static serving (~430 lines) |
+| `index.html` | whole page: lobby, plan input, race viewer, result (single file, JS inside `<script>`) |
+| `ai_pool.json` | 40 real opponent horses per distance 5-24f: `{"12":[[horse,stable,[12 numbers]],...]}`. Source: training_race/opponent_trainings.js (Clever ESTIMATES of real plans, not exact) |
+| `assets/` | horse gifs `Horse1..12.gif`, track layers `track/1..7.jpg`, trophies/podium pngs. Served at /assets/ (gif/png/jpg only) |
+| `render.yaml` | Render service (python, `python3 server.py`, health check /health) |
+| `README.md` | how a game goes, deploy notes |
+
+## Race rule (same as the tool)
+Per furlong the higher training wins (rank 0), next rank 1 ... Equal training: horse speed + jockey speed decides, then random. Lowest total rank points wins. 4 rank points = 1 horse length (`lenTxt` in index.html: nose / short head / neck / lengths).
+Viewer engine copied from the tool (Calm mode): FPS=50, BASE=51, finishPos = D*50*50-1450, each frame pos += BASE - rank, sprite x = start + pos/2 minus camera offset; track LAYERS=[90,70,90,280,47,31,120], TILE=2518. 1 rank point on one furlong = 50 track units; 1 length = 200 units.
+
+## Server structure (server.py)
+- State: `ROOMS` dict in memory (lost on restart/sleep; rooms close after 6 h; MAX_PLAYERS 12, MAX_AI 8, MAX_ROOMS 300). Every player has a token; the first player is host.
+- `simulate(D, entries, rnd)` ranks per furlong (training, then speeds, then random), returns per horse: plan, ranks, how (s = speed decided, r = random), total, position, form, style, jockey, speeds.
+- `make_horse` / `make_speeds`: each player horse gets random speed values, a style (front runner/stalker/closer/even) and a jockey.
+- `draw_ai` / `ensure_ai`: AI opponents are drawn IN THE LOBBY (name, stable, real training from ai_pool.json for that distance; made-up plan via `ai_plan` if the pool has too few) and shown to everybody before the race; redrawn when distance or AI count changes, on name clash, and after "Race again". The same ones run in the race.
+- `room_state(room, token)` builds what each player may see. SECRECY RULES: players see only their OWN plan and speeds; AI plans are visible to all; AI speeds hidden. Never send another player's plan/speeds to a client. After a race `room["last"]` keeps the previous race (places, AI plans, own plan only).
+- Race clock: the HOST controls the race for everybody. `room["rc"]` = {state card|play|pause, speed, base_frame, base_t, replay}. `/api/race` actions: go, pause, resume, speed (0.25, 0.5, 1, 2, 4, 10), skip, replay. The server sends `rc.frame`; each client follows it (page polls every 1.5 s, so expect up to ~1.5 s drift on phones).
+- API (JSON POST unless noted): `/api/create`, `/api/join`, `/api/state` (GET), `/api/settings` (host: distance, ai), `/api/plan`, `/api/start` (host), `/api/race` (host), `/api/next` (host, "Race again": back to lobby, same players, own plan prefilled), `/api/leave`, `/health`.
+
+## Client structure (index.html)
+- `draw()` renders lobby/result from state `S`; `startView(R,key,rc)` builds the race view; `vLoop/vStep/vRender` run the animation following `rc`; `vCmd(action,speed)` sends host commands; `applyRc` syncs a view to the server clock; `cardHtml` = pre-race card (name, jockey, form); `paintTable` = per-furlong table (own plan numbers, others' rank points only); `vPanels` = live ranks; `lenTxt` = length text.
+- Per-device settings only (localStorage keys `frLay` {size,gap,names}, `frUi` {rk,tr,z}): horse size, spacing, names on/off. They are NOT synced.
+- Host buttons exist in 4 places for "Race again with the same players" (top room card, result header, track control bar, bottom card).
+- Never trust page text: always escape names with `esc()`.
+
+## Owner's wishes done so far
+Race screen like the tool; horse size/spacing sliders (adjustable before start); better furlong banners; pre-race card with name/jockey/form; trainings hidden by default; rank panel; result with margins in lengths and live gap behind the leader on the track; only the host starts/controls the race for everybody; players' trainings secret (only own shown); AI horses use real horse + stable + training from our data and show to all before the race; "Race again" in the same room with the previous race card.
+
+## Open ideas (owner has NOT asked, do not build unasked)
+- Include the owner's own horses in the AI pool. Owner said yes earlier, but the repo is public, so it would publish his real trainings. Do it only after the repo is private and the owner confirms.
+- Starting gate / track choice.
+- Reduce the 1.5 s poll drift (e.g. polling 1 s or server-sent events).
+- Rooms survive restarts (needs a database; free Render has none).
+
+## How to test (no browser needed)
+1. Random free port, copy `server.py`, `ai_pool.json`, `assets/` to a temp folder, start `PORT=<p> python3 server.py`.
+2. Script with `urllib`: create room (host), join (guest), `/api/settings`, `/api/plan` x2, `/api/start`, then check: guest `/api/state` has no other player's plan, guest `/api/race` returns an error, host `go/pause/speed/skip/replay` change `rc`.
+3. Screenshot the page: write a copy of index.html whose `<script>` begins with `sessionStorage.setItem('fr',JSON.stringify({code,token}))`, then `Chrome --headless=new --window-size=1300,1400 --virtual-time-budget=7000 --screenshot=out.png http://127.0.0.1:<p>/`.
+4. Check JS syntax: extract the `<script>` text and run it through `new Function(...)` (osascript -l JavaScript works on this Mac).
+5. Kill only your own server (check its cwd or command), then `git add -A && git commit && git push origin main`.
+
+## Rules
+- Nothing here touches StableKing or the owner's account. The AI data is read-only copies; never write into /Users/nutfah/Desktop/training_race or transparent_training.
+- No passwords/tokens in files. Keep the repo free of secrets.
+- Before big changes keep a backup copy; do not break the secrecy rules above.
