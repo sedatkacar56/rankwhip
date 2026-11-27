@@ -13,14 +13,11 @@
   body.mp-active .mp-actions { width:min(560px,calc(100vw - 18px)); }
 }
 
-/* The reference viewer uses this scene behind its layered race track. */
+/* Use a plain surround so the reference image's baked-in FINISH signs cannot
+   conflict with the live, distance-specific markers drawn on the track. */
 body.mp-active {
   background-color: #315b2b;
-  background-image: url("assets/reference-race/bg.jpg");
-  background-position: center top;
-  background-size: auto 100vh;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: none;
 }
 
 
@@ -36,6 +33,7 @@ body.mp-active {
 .mp-visual-settings label{display:flex;justify-content:space-between;gap:12px;margin:10px 0 5px;font-weight:700}
 .mp-visual-settings output{color:#d6dfd5;font-variant-numeric:tabular-nums}
 .mp-visual-settings input[type=range]{width:100%;min-height:28px;accent-color:#f4c85a;touch-action:pan-y}
+.mp-visual-settings select{width:100%;min-height:42px;border:1px solid #556759;border-radius:8px;padding:7px;background:#0d1611;color:#fff;font:inherit}
 .mp-visual-settings small{display:block;color:#bdc9bd;margin-top:5px}
 @media(max-width:700px){.mp-visual-settings{top:calc(53px + env(safe-area-inset-top));right:8px;width:min(280px,calc(100vw - 16px));padding:12px}.mp-horse-label{font-size:9px}}
 @media(max-width:900px) and (orientation:landscape){.mp-visual-settings{top:calc(50px + env(safe-area-inset-top));right:8px;width:245px;padding:9px}.mp-visual-settings label{margin:5px 0 2px}}

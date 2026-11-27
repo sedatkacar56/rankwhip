@@ -12,12 +12,14 @@ const mpHorseSizeKey = "horsewhip.raceView.horseSize.v3";
 const mpHorseGapKey = "horsewhip.raceView.horseGap";
 const mpNameModeKey = "horsewhip.raceView.nameMode.v2";
 const mpNameSizeKey = "horsewhip.raceView.nameSize";
+const mpCameraViewKey = "horsewhip.raceView.camera";
 const mpRaceDefaults = { runnerCount: 12, furlongs: 13, whips: 10, spurs: 3, blocks: 5, aiActions: true };
 let mpRaceSettings = { ...mpRaceDefaults };
 let mpHorseSizePct = Math.max(50, Math.min(400, mpReadPreference(mpHorseSizeKey, 100)));
 let mpHorseGapPx = mpReadPreference(mpHorseGapKey, null);
 let mpHorseNameMode = (() => { try { return localStorage.getItem(mpNameModeKey) || "behind"; } catch { return "behind"; } })();
 let mpHorseNameSize = Math.max(8, Math.min(22, mpReadPreference(mpNameSizeKey, 12)));
+let mpCameraView = (() => { try { return localStorage.getItem(mpCameraViewKey) || "race"; } catch { return "race"; } })();
 function mpReadPreference(key, fallback) {
   try {
     const value = localStorage.getItem(key);
@@ -54,6 +56,7 @@ function mpFitMobileTrack() {
   if (mp$("mpNameMode")) mp$("mpNameMode").value = mpHorseNameMode;
   if (mp$("mpNameSize")) mp$("mpNameSize").value = String(mpHorseNameSize);
   if (mp$("mpNameSizeValue")) mp$("mpNameSizeValue").textContent = `${mpHorseNameSize} px`;
+  if (mp$("mpCameraView")) mp$("mpCameraView").value = mpCameraView;
 
   params.laneGap = mpHorseGapPx;
   params.laneOffset = surface.top + mpHorseGapPx / 2;
@@ -185,6 +188,15 @@ mp$("mpNameSize")?.addEventListener("input", (event) => {
   try { localStorage.setItem(mpNameSizeKey, String(mpHorseNameSize)); } catch {}
   mpFitMobileTrack();
 });
+mp$("mpCameraView")?.addEventListener("change", (event) => {
+  mpCameraView = event.target.value === "my-horse" ? "my-horse" : "race";
+  try { localStorage.setItem(mpCameraViewKey, mpCameraView); } catch {}
+  mpApplyCameraView();
+});
+function mpApplyCameraView() {
+  const me = (mpRoomState?.players || []).find((player) => player.id === mpPlayerId);
+  window.setMultiplayerCameraFollowHorse?.(mpCameraView === "my-horse" ? me?.horse || "" : "");
+}
 
 function mpReadRaceSetup() {
   return {
@@ -368,6 +380,7 @@ function mpRenderRoom(state) {
   mp$("mpLeaderboard").classList.toggle("hidden", !["race", "finished"].includes(state.status));
   const me = players.find((p) => p.id === mpPlayerId);
   if (me) mp$("mpMyHorse").textContent = `${me.horse} · ${me.name}`;
+  mpApplyCameraView();
   if (state.status === "lobby") mp$("mpStatus").textContent = state.isHost ? (state.canStart ? "Ready · you are host" : players.length < 2 ? "Invite at least one more player" : "Horse count must include every player") : "Waiting for host to start";
   if (state.status === "finished" && !state.isHost) mp$("mpStatus").textContent = "Race finished · waiting for host";
 }
@@ -576,7 +589,8 @@ function mpRenderLeaderboard(snapshot = null) {
   }).join("");
   const label = window.raceFinished || mpRoomState?.status === "finished" ? `Final · ${distance} furlongs` : `Furlong ${Math.min(distance, liveFurlong)} of ${distance} · ${Math.round((leaderX - start) / Math.max(1, finish - start) * 100)}%`;
   mp$("mpLeaderboardContent").innerHTML = `<div class="mp-board-heading"><b>Live standings</b><span>${label}</span></div><div class="mp-board-scroll"><table><thead><tr><th>Place</th><th>Horse</th>${columns}<th>Progress</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  if (!host && mpRoomState?.status === "race") mp$("mpBoardToggle").textContent = `📊 Furlong ${Math.min(distance, liveFurlong)} standings`;
+  if (mpRoomState?.status === "race") mp$("mpBoardToggle").textContent = `📊 Furlong ${Math.min(distance, liveFurlong)} of ${distance} · standings`;
+  else if (window.raceFinished || mpRoomState?.status === "finished") mp$("mpBoardToggle").textContent = `📊 Final standings · ${distance}f`;
 }
 
 function mpTakeSnapshot() {
