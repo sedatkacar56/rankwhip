@@ -20,8 +20,9 @@ except Exception:
 ROOMS = {}
 MAX_ROOMS = 300
 ROOM_TTL = 6 * 3600
-MAX_PLAYERS = 12
-MAX_AI = 8
+MAX_PLAYERS = 24
+MAX_AI = 23
+MAX_RUNNERS = 24
 MAX_BODY = 20000
 RACE_FPS = 50
 RACE_BASE = 51
@@ -212,6 +213,69 @@ def current_race_positions(room, frame):
     return positions
 
 
+def advance_ai_powers(room, frame):
+    """Let AI spend finite powers at spaced decision points during live play."""
+    rc = room.get("rc")
+    if (not room.get("ai_use_powers") or not rc or rc.get("state") != "play"
+            or rc.get("replaying") or not room.get("result")):
+        return
+    result = room["result"]
+    distance = result["distance"]
+    finish = distance * RACE_FPS
+    count = len(result["horses"])
+    limits = power_counts(distance)
+    interval = max(RACE_FPS, finish // (sum(limits.values()) + 1))
+    inventories = room.setdefault("ai_powers", {})
+    next_frames = room.setdefault("ai_next_power_frame", {})
+    rotations = room.setdefault("ai_power_rotation", {})
+    positions = None
+    for horse in result["horses"]:
+        if not horse.get("ai"):
+            continue
+        name = horse["name"]
+        inventory = inventories.setdefault(name, dict(limits))
+        next_frame = next_frames.setdefault(name, RACE_FPS + random.randint(0, max(0, interval - 1)))
+        while next_frame <= frame and next_frame + RACE_FPS <= finish:
+            next_frames[name] = next_frame + interval
+            base_ranks = horse.get("base_ranks", horse["ranks"])
+            furlong = min(distance - 1, int(next_frame // RACE_FPS))
+            rank = base_ranks[furlong]
+            active_on_ai = any(e["horse"] == name and e["start_frame"] <= next_frame < e["end_frame"] for e in room.get("power_events", []))
+            if not active_on_ai:
+                if positions is None:
+                    positions = current_race_positions(room, next_frame)
+                ahead = sorted((positions[h["name"]] - positions[name], h["name"])
+                               for h in result["horses"] if h["name"] != name and positions[h["name"]] > positions[name])
+                rotation = rotations.get(name, 0)
+                choices = ["whip", "spur", "block"]
+                choices = choices[rotation % 3:] + choices[:rotation % 3]
+                for kind in choices:
+                    if inventory.get(kind, 0) <= 0:
+                        continue
+                    target = name
+                    if kind in ("whip", "spur"):
+                        if rank <= 0:
+                            continue
+                        improvement = count * room.get("power_effects", DEFAULT_POWER_EFFECTS)[kind]
+                        if max(0, rank - improvement) >= rank:
+                            continue
+                        shift = -improvement
+                    else:
+                        shift = count * room.get("power_effects", DEFAULT_POWER_EFFECTS)[kind]
+                        target = next((candidate for _, candidate in ahead
+                                       if not any(e["horse"] == candidate and e["start_frame"] <= next_frame < e["end_frame"] for e in room.get("power_events", []))), None)
+                        if target is None:
+                            continue
+                    room.setdefault("power_events", []).append(dict(power=kind, horse=target, by=name, ai=True,
+                        shift=shift, start_frame=next_frame, end_frame=next_frame + RACE_FPS))
+                    inventory[kind] -= 1
+                    rotations[name] = rotation + 1
+                    apply_power_events(room)
+                    positions = None
+                    break
+            next_frame = next_frames[name]
+
+
 # ---------- rooms ----------
 def code_new():
     while True:
@@ -237,7 +301,8 @@ def room_state(room, token):
               host=bool(me and me["token"] == room["host"]), you=me["name"] if me else None,
               players=[dict(name=p["name"], horse=p["horse"]["name"], color=p["horse"]["color"], ready=p["plan"] is not None, host=p["token"] == room["host"]) for p in room["players"]],
               your_plan=me["plan"] if me else None, your_powers=dict(me.get("powers", power_counts(room["distance"]))) if me else {},
-              power_limits=power_counts(room["distance"]), max_ai=MAX_AI,
+              power_limits=power_counts(room["distance"]), max_ai=min(MAX_AI, MAX_RUNNERS - len(room["players"])),
+              ai_use_powers=bool(room.get("ai_use_powers", False)),
               power_effect_pct={k: round(v * 100) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
               power_effect_ranks={k: round(v * (len(room["players"]) + room["ai"]), 2) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
               field_size=len(room["players"]) + room["ai"],
@@ -335,7 +400,7 @@ def api(path, d):
         tok = secrets.token_hex(12)
         c = code_new()
         hn = clean_name(d.get("horse")) or (name + "'s horse")
-        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=2, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS),
+        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=2, ai_use_powers=False, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS),
                         players=[dict(name=name, token=tok, plan=None, powers=power_counts(12), horse=make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[0]))])
         return dict(code=c, token=tok)
     room = need_room(d)
@@ -348,8 +413,8 @@ def api(path, d):
             raise Err("That name is taken in this room. Use another name.")
         if room["phase"] != "lobby":
             raise Err("The race already started. Wait for the next round, then join.")
-        if len(room["players"]) >= MAX_PLAYERS:
-            raise Err("The room is full.")
+        if len(room["players"]) >= MAX_PLAYERS or len(room["players"]) + room["ai"] >= MAX_RUNNERS:
+            raise Err("The room is full. The maximum field is 24 horses including AI.")
         tok = secrets.token_hex(12)
         hn = clean_name(d.get("horse")) or (name + "'s horse")
         if any(p["horse"]["name"].lower() == hn.lower() for p in room["players"]):
@@ -357,6 +422,8 @@ def api(path, d):
         room["players"].append(dict(name=name, token=tok, plan=None, powers=power_counts(room["distance"]), horse=make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[len(room["players"]) % len(HORSE_COLORS)])))
         return dict(code=room["code"], token=tok)
     if path == "/api/state":
+        if room.get("rc"):
+            advance_ai_powers(room, frame_now(room["rc"]))
         return room_state(room, d.get("token"))
     me = need_player(room, d)
     host = me["token"] == room["host"]
@@ -369,8 +436,11 @@ def api(path, d):
         ai = int(d.get("ai", room["ai"]))
         if not 5 <= D <= 24:
             raise Err("Distance must be 5 to 24 furlongs.")
-        if not 0 <= ai <= MAX_AI:
-            raise Err("AI horses: 0 to %d." % MAX_AI)
+        max_ai = min(MAX_AI, MAX_RUNNERS - len(room["players"]))
+        if not 0 <= ai <= max_ai:
+            raise Err("With %d human players, choose 0 to %d AI horses (24 horses maximum)." % (len(room["players"]), max_ai))
+        if "ai_use_powers" in d:
+            room["ai_use_powers"] = bool(d["ai_use_powers"])
         if D != room["distance"]:
             for p in room["players"]:
                 p["plan"] = None
@@ -412,6 +482,8 @@ def api(path, d):
             entries.append(dict(e, color=HORSE_COLORS[(len(room["players"]) + k) % len(HORSE_COLORS)]))
         room["result"] = simulate(room["distance"], entries, rnd)
         room["power_events"] = []
+        room["ai_powers"] = {h["name"]: power_counts(room["distance"]) for h in room["result"]["horses"] if h["ai"]}
+        room["ai_next_power_frame"], room["ai_power_rotation"] = {}, {}
         for p in room["players"]:
             p["powers"] = power_counts(room["distance"])
         fm = room.setdefault("form", {})
@@ -431,7 +503,7 @@ def api(path, d):
         now = time.time()
         cur = frame_now(rc)
         if a == "go" and rc["state"] == "card":
-            rc.update(state="play", base_frame=0.0, base_t=now)
+            rc.update(state="play", base_frame=0.0, base_t=now, replaying=False)
         elif a == "pause" and rc["state"] == "play":
             rc.update(state="pause", base_frame=cur)
         elif a == "resume" and rc["state"] == "pause":
@@ -444,7 +516,7 @@ def api(path, d):
         elif a == "skip" and rc["state"] != "card":
             rc.update(state="pause", base_frame=1e6)
         elif a == "replay":
-            rc.update(state="play", base_frame=0.0, base_t=now, replay=rc["replay"] + 1)
+            rc.update(state="play", base_frame=0.0, base_t=now, replay=rc["replay"] + 1, replaying=True)
         return room_state(room, me["token"])
     if path == "/api/power":
         if room["phase"] != "done" or not room.get("rc"):
