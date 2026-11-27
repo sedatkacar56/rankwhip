@@ -56,21 +56,27 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 .pole{position:absolute;top:250px;height:280px;width:2px;background:#ffffff55}
 .sign{position:absolute;top:24px;width:50px;height:50px;background:url(assets/track/mr.png);font:bold 14px Arial,sans-serif;color:#000;text-align:center;padding-top:14px;margin-left:-25px}
 .fline{position:absolute;top:250px;height:280px;width:10px;background:repeating-linear-gradient(#fff 0 10px,#111 10px 20px)}
-.vlane{position:absolute;left:0;height:44px}.vlane img{position:absolute;width:112px;height:70px;top:-26px;transform:translateX(-100%)}
+.vlane{position:absolute;left:0;height:44px}.vlane img{position:absolute;z-index:1;width:112px;height:70px;top:-26px;transform:translateX(-100%)}
+.vlane.power-active::after{content:"";position:absolute;z-index:0;left:var(--power-left,-116px);top:var(--power-top,-32px);width:var(--power-width,120px);height:var(--power-height,82px);border:3px solid #ffe45c;border-radius:50%;box-shadow:0 0 8px #fff,0 0 20px currentColor;pointer-events:none;animation:power-ring .55s ease-in-out infinite alternate}
+.vlane[data-power="whip"]{color:#4dff9b}.vlane[data-power="spur"]{color:#ffe45c}.vlane[data-power="block"]{color:#64d7ff}
+@keyframes power-ring{from{opacity:.55;transform:scale(.94)}to{opacity:1;transform:scale(1.06)}}
 .nl{position:absolute;color:#fff;border-radius:4px;padding:0 5px;transform:translateX(-100%);white-space:nowrap;z-index:60;pointer-events:none;text-shadow:0 1px 2px #000a;box-shadow:0 0 0 1px #0006}
 #vinfo{position:absolute;left:12px;top:8px;z-index:65;background:#000b;color:#fff;font:bold 13px Arial;padding:4px 10px;border-radius:8px;pointer-events:none;white-space:nowrap}
 .vb{position:absolute;left:8px;top:40px;z-index:70;display:flex;flex-wrap:wrap;gap:5px;max-width:94%}
 .vb button{width:36px;height:36px;font-size:12px;border-radius:50%;border:2px solid #fff6;background:#e0589c;color:#fff;font-weight:800;padding:0}
 .vb button.on{outline:3px solid #ffd54a;background:#c0306d}
-#rkb{position:absolute;right:10px;bottom:10px;z-index:70;min-width:230px;max-width:72%;background:#7a4a24ee;border:3px solid #3b2410;border-radius:10px;color:#fff;font:13px Arial;overflow:hidden}
+#rkb{position:absolute;right:10px;bottom:98px;z-index:70;min-width:230px;max-width:72%;background:#7a4a24ee;border:3px solid #3b2410;border-radius:10px;color:#fff;font:13px Arial;overflow:hidden}
 #rkb div{padding:3px 9px;border-bottom:1px solid #0003}
 .vctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;margin:6px 0}.vctl input[type=range]{width:110px;vertical-align:middle}.vctl input[type=number]{width:72px;padding:4px 6px}
 .vb button.wide{width:auto;border-radius:18px;padding:0 12px;font-size:13px}
-.powerbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:7px 0;padding:8px 10px;border:1px solid #647465;border-radius:10px;background:#101a15;color:#fff;font:13px Arial,sans-serif}
-.powerbar strong{margin-right:3px}.powerbar button{height:34px;padding:0 11px;border:1px solid #fff5;border-radius:18px;color:#fff;font-weight:800;touch-action:manipulation}
+.powerbar{position:absolute;left:8px;right:8px;bottom:8px;z-index:80;display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;margin:0;padding:8px 10px;border:1px solid #647465;border-radius:12px;background:#101a15f2;color:#fff;font:13px Arial,sans-serif;box-shadow:0 2px 12px #0008}
+.powerbar strong{margin-right:3px}.powerbar button{min-height:48px;min-width:82px;padding:0 14px;border:1px solid #fff5;border-radius:24px;color:#fff;font-weight:800;touch-action:manipulation}
 .powerbar button:disabled{opacity:.45}.powerbar #pwWhip{background:#28734a}.powerbar #pwSpur{background:#986313}.powerbar #pwBlock{background:#315e83}
 .powerbar select{max-width:155px;height:34px;padding:4px 7px;background:#0d1611;color:#fff;border:1px solid #647465;border-radius:8px}
 #powerNote{flex:1 1 190px;color:#c3cec4;font-size:12px}
+@media(max-width:600px){.powerbar{left:5px;right:5px;bottom:max(5px,env(safe-area-inset-bottom));gap:5px;padding:6px}.powerbar strong{display:none}.powerbar button{flex:1 1 28%;min-width:0;padding:0 5px;font-size:14px}.powerbar #pwBlock{flex:1.4 1 36%}#powerNote{flex:1 1 100%;text-align:center;font-size:11px;line-height:1.2}#rkb{bottom:118px;right:6px;min-width:180px;max-width:68%;font-size:11px}#rkb div{padding:2px 6px}}
+.speedctl{display:inline-flex;align-items:center;gap:5px;padding:0 5px;color:#fff;font:700 12px Arial,sans-serif}.speedctl input{width:115px;touch-action:pan-x}
+.effectrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}.effectrow input[type=range]{width:min(300px,45vw);touch-action:pan-x}.effectrow b{min-width:165px}
 #hud{position:absolute;right:10px;top:8px;z-index:66;width:150px;color:#fff;text-align:center;pointer-events:none}#skd{background:#000b;border-radius:8px;font:bold 15px Arial;padding:3px 8px;margin-bottom:4px}
 .hbar{height:8px;background:#0008;border-radius:5px;overflow:hidden;margin-top:3px;border:1px solid #fff5}.hbar div{height:100%;width:0;background:#e0a526}.hbar.w2 div{background:#3ecf8e}
 #fban{position:absolute;left:50%;top:120px;transform:translateX(-50%);z-index:66;pointer-events:none;color:#fff;text-align:center;opacity:0;text-shadow:0 2px 6px #000}#fban b{display:block;font:900 44px Arial;letter-spacing:2px}#fban small{font:700 16px Arial}
@@ -119,6 +125,8 @@ async function tick(){
 async function act(path,extra){try{S=await call(path,Object.assign({},session,extra||{}));err=""}catch(e){err=e.message}draw()}
 function setDistance(){act("/api/settings",{distance:+$("#dist").value,ai:S.ai})}
 function setAi(){act("/api/settings",{distance:S.distance,ai:+$("#ai").value})}
+function previewPowerEffects(){const n=(S?.players?.length||1)+Number($("#ai")?.value||S?.ai||0);for(const k of ["whip","spur","block"]){const pct=Number($("#pe_"+k)?.value||0),el=$("#pe_"+k+"v");if(el)el.textContent=`${(n*pct/100).toFixed(2)} ranks (${pct}%)`}}
+function setPowerEffects(){const power_effect_pct={};for(const k of ["whip","spur","block"])power_effect_pct[k]=+$("#pe_"+k).value;act("/api/settings",{distance:S.distance,ai:+$("#ai").value,power_effect_pct})}
 function curPlan(){return [...document.querySelectorAll(".plan input")].map(i=>parseInt(i.value||"0",10)||0)}
 function updTot(){const p=curPlan();planDraft=p;const t=p.reduce((a,b)=>a+b,0),el=$("#tot");if(!el)return;el.textContent=t+" / 100";el.className="tot "+(t===100?"good":"bad");$("#sub").disabled=!(t===100&&p.every(x=>x>=0))}
 function randPlan(){const D=S.distance,w=[...Array(D)].map(()=>Math.random()+.2),s=w.reduce((a,b)=>a+b,0),q=w.map(x=>x*100/s),r=q.map(Math.floor);let rem=100-r.reduce((a,b)=>a+b,0);q.map((x,i)=>[x-Math.floor(x),i]).sort((a,b)=>b[0]-a[0]).slice(0,rem).forEach(([_,i])=>r[i]++);fill(r)}
@@ -138,23 +146,20 @@ function lanes(R){const a=R.horses.slice();return a.sort((x,y)=>(x.ai-y.ai)||x.n
 function viewHtml(R){let y=0;const ls=LAYERS.map((hh,k)=>{const s=`<div class="layer" style="top:${y}px;height:${hh}px;background-image:url(assets/track/${k+1}.jpg)"></div>`;y+=hh;return s}).join("");
   const host=S&&S.host;
   const mine=R.horses.find(z=>!z.ai&&z.owner===S?.you);
-  const blockTargets=R.horses.filter(z=>z.name!==mine?.name);
-  const blockOptions=blockTargets.map(z=>`<option value="${esc(z.name)}">${esc(z.name)}${z.ai?" · AI":""}</option>`).join("");
   return `<div class="vctl"><label>Horse size <input type="range" id="szr" min="50" max="220" value="${LAY.size}" oninput="setLay('size',this.value)"> <input type="number" id="szn" min="50" max="220" value="${LAY.size}" oninput="setLay('size',this.value)">%</label>
    <label>Space between horses <input type="range" id="gpr" min="6" max="90" value="${LAY.gap??autoGap(R.horses.length)}" oninput="setLay('gap',this.value)"> <input type="number" id="gpn" min="6" max="90" value="${LAY.gap??autoGap(R.horses.length)}" oninput="setLay('gap',this.value)">px</label>
    <label><input type="checkbox" ${LAY.names?"checked":""} onchange="LAY.names=this.checked;lsSet('frLay',LAY);vLayout()"> names</label> <span class="mut">(only for your screen)</span></div>
-  <div class="powerbar" id="powerbar"><strong>Your powers</strong><button id="pwWhip" onclick="usePower('whip')">Whip <span id="pwWhipCount">${S?.your_powers?.whip??0}</span></button><button id="pwSpur" onclick="usePower('spur')">Spur <span id="pwSpurCount">${S?.your_powers?.spur??0}</span></button><select id="blockTarget" aria-label="Block target">${blockOptions}</select><button id="pwBlock" onclick="usePower('block')">Block <span id="pwBlockCount">${S?.your_powers?.block??0}</span></button><span id="powerNote">Press during the race. Each power lasts one furlong.</span></div>
   <div id="skc"></div>
   <div id="view">${ls}<div id="world"></div><div id="vinfo"></div>
-   <div class="vb">${host?`<button id="vpz" onclick="vCmd(V&&V.rc&&V.rc.state==='play'?'pause':'resume')">⏸</button>${[[.25,"¼x"],[.5,"½x"],[1,"1x"],[2,"2x"],[4,"4x"],[10,"10x"]].map(q=>`<button data-sp="${q[0]}" onclick="vCmd('speed',${q[0]})">${q[1]}</button>`).join("")}<button onclick="vCmd('replay')" title="Replay for everybody">↻</button><button onclick="vCmd('skip')" title="Skip to the finish for everybody">⏭</button><button class="wide" onclick="act('/api/next')" title="Back to the lobby with the same players">🔁 Race again</button>`:`<span class="hostnote">The host controls the race</span>`}
+   <div class="vb">${host?`<button id="vpz" onclick="vCmd(V&&V.rc&&V.rc.state==='play'?'pause':'resume')">⏸</button>${[[.25,"¼x"],[.5,"½x"],[1,"1x"],[2,"2x"],[4,"4x"],[10,"10x"]].map(q=>`<button data-sp="${q[0]}" onclick="vCmd('speed',${q[0]})">${q[1]}</button>`).join("")}<label class="speedctl">Race speed <input type="range" id="raceSpeed" min="0.25" max="10" step="0.25" value="${S?.rc?.speed||1}" oninput="$('#raceSpeedValue').textContent=(+this.value).toFixed(2)+'×'" onchange="vCmd('speed',+this.value)"><b id="raceSpeedValue">${S?.rc?.speed||1}×</b></label><button onclick="vCmd('replay')" title="Replay for everybody">↻</button><button onclick="vCmd('skip')" title="Skip to the finish for everybody">⏭</button><button class="wide" onclick="act('/api/next')" title="Back to the lobby with the same players">🔁 Race again</button>`:`<span class="hostnote">The host controls the race</span>`}
      <button class="wide ${UI.rk?"on":""}" id="rkbtn" onclick="vToggle('rk')">🏁 Ranks</button><button class="wide ${UI.tr?"on":""}" id="trbtn" onclick="vToggle('tr')">📋 Trainings</button></div>
    <div id="hud"><div id="skd">0.00 f</div><div class="hbar"><div id="skb"></div></div><div class="hbar w2"><div id="skb2"></div></div></div><div id="fban"></div>
    <div id="pans"><div id="rkp" class="pan ${UI.rk?"on":""}"></div><div id="trp" class="pan ${UI.tr?"on":""}"></div></div>
-   <div id="rkb"></div></div>`}
+   <div id="rkb"></div><div class="powerbar" id="powerbar"><strong>Your powers</strong><button id="pwWhip" onclick="usePower('whip')">Whip <span id="pwWhipCount">${S?.your_powers?.whip??0}</span></button><button id="pwSpur" onclick="usePower('spur')">Spur <span id="pwSpurCount">${S?.your_powers?.spur??0}</span></button><button id="pwBlock" onclick="usePower('block')">Block horse ahead <span id="pwBlockCount">${S?.your_powers?.block??0}</span></button><span id="powerNote">Press during the race. Each power lasts one furlong.</span></div></div>`}
 function setLay(k,v){v=+v;if(!(v>0))return;if(k==="size"){LAY.size=Math.max(50,Math.min(220,v));$("#szr").value=LAY.size;if(document.activeElement!==$("#szn"))$("#szn").value=LAY.size}
   else{LAY.gap=Math.max(6,Math.min(90,v));$("#gpr").value=LAY.gap;if(document.activeElement!==$("#gpn"))$("#gpn").value=LAY.gap}lsSet("frLay",LAY);vLayout()}
 function vLayout(){if(!V)return;const sz=LAY.size/100,w=112*sz,hh=70*sz,top=180+hh*.37,gap=LAY.gap??autoGap(V.n);
-  V.hs.forEach((_,i)=>{const L=$("#L"+i),im=L.firstChild;L.style.top=(top+i*gap)+"px";im.style.width=w+"px";im.style.height=hh+"px";im.style.top=(-hh*.37)+"px";
+  V.hs.forEach((_,i)=>{const L=$("#L"+i),im=L.firstChild;L.style.top=(top+i*gap)+"px";L.style.setProperty("--power-left",`${-w-4}px`);L.style.setProperty("--power-top",`${-hh*.37-6}px`);L.style.setProperty("--power-width",`${w+8}px`);L.style.setProperty("--power-height",`${hh+12}px`);im.style.width=w+"px";im.style.height=hh+"px";im.style.top=(-hh*.37)+"px";
     const N=$("#N"+i),lh=Math.max(10,Math.min(17,gap+1));N.style.top=(top+i*gap+hh*.12)+"px";N.style.lineHeight=lh+"px";N.style.fontSize=(lh-4)+"px";N.style.display=LAY.names?"":"none"});vRender()}
 function vToggle(k){UI[k]=!UI[k];lsSet("frUi",UI);$(k==="rk"?"#rkp":"#trp").classList.toggle("on",UI[k]);$(k==="rk"?"#rkbtn":"#trbtn").classList.toggle("on",UI[k]);if(V){V.rkKey=null;vPanels()}}
 function startView(R,key,rc){cancelAnimationFrame(vraf);const hs=lanes(R),n=hs.length,D=R.distance,sx=132;
@@ -173,7 +178,7 @@ function applyRc(rc){if(!V||!rc)return;if(rc.replay!==V.replay&&S&&S.result){sta
   V.rc=rc;V.rcAt=performance.now();const card=$("#skc");
   const wait=rc.state==="card";card.style.display=wait?"block":"none";  if(wait&&card.dataset.k!==V.key+"|"+(S&&S.host)){card.dataset.k=V.key+"|"+(S&&S.host);card.innerHTML=cardHtml(S.result,V.hs)}
   const pz=$("#vpz");if(pz)pz.textContent=rc.state==="play"?"⏸":"▶";
-  document.querySelectorAll(".vb button[data-sp]").forEach(b=>b.classList.toggle("on",+b.dataset.sp===rc.speed))}
+  document.querySelectorAll(".vb button[data-sp]").forEach(b=>b.classList.toggle("on",+b.dataset.sp===rc.speed));const sl=$("#raceSpeed"),sv=$("#raceSpeedValue");if(sl&&document.activeElement!==sl)sl.value=rc.speed;if(sv&&document.activeElement!==sl)sv.textContent=Number(rc.speed).toFixed(2)+'×'}
 function target(){const r=V&&V.rc;if(!r||r.state==="card")return 0;return r.state==="play"?r.frame+(performance.now()-V.rcAt)/1000*r.fps*r.speed:r.frame}
 function cardHtml(R,hs){const D=R.distance,me=S&&S.you;
   return `<div class="hd"><div><b>Round ${S.round}</b> · Race over ${D}f</div><div>${hs.length} runners · lowest rank points win</div>${S.host?`<button class="go2" onclick="vCmd('go')">START RACE for everybody</button>`:`<span class="waitnote">Waiting for the host to start the race…</span>`}</div>
@@ -193,7 +198,7 @@ function vRender(){const v=V,D=v.D,vw=$("#view").clientWidth,sw=Math.max(320,vw-
   if(v.lref==null||v.frame<=D*FPS+1)v.lref=lead;
   const x=pp.map(p=>sx+p-Math.max(0,v.lref-(sw-sx))),rate=(D*5000-sw+50)/(D*FPS),off=rate*Math.max(0,Math.min(v.frame,D*FPS+2));
   $("#world").style.transform=`translateX(${-off}px)`;document.querySelectorAll(".layer").forEach(l=>l.style.transform=`translateX(${-(off%TILE)}px)`);
-  const lw=112*LAY.size/100;v.hs.forEach((_,i)=>{$("#L"+i).style.left=(x[i]+off)+"px";$("#N"+i).style.left=(x[i]+off-lw-4)+"px"});
+  const lw=112*LAY.size/100;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),event=(v.powerEvents||[]).find(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame);lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;$("#N"+i).style.left=(x[i]+off-lw-4)+"px"});
   const lf=Math.max(0,Math.min(D,Math.max(...v.pos)/(v.finishPos/D))),fn=Math.min(D,Math.floor(lf)+1);
   $("#skd").textContent=lf.toFixed(2)+" f";$("#skb").style.width=(lf>=D?100:(lf%1)*100)+"%";$("#skb2").style.width=(lf/D*100)+"%";
   $("#vinfo").textContent=v.done?"Race finished · "+D+"f":`Furlong ${fn} of ${D}${myHorse()?" · your horse: "+myHorse():""}`;
@@ -209,13 +214,12 @@ function vPanels(){const v=V;if(!UI.rk||!v)return;const D=v.D,fin=v.done,f=fin?D
   const head=f===0?`<div class="trh"><b>Live ranks</b> · waiting for furlong 1</div>`:`<div class="trh"><b>${fin?"Final rank points · "+D+"f":"Live ranks · after furlong "+f+" of "+D}</b> <label><input type="checkbox" ${UI.z?"checked":""} onchange="UI.z=this.checked;lsSet('frUi',UI);V.rkKey=null;vPanels()"> show 0s count</label></div>`;
   $("#rkp").innerHTML=head+(f===0?"":`<table><tr><th>#</th><th>No</th><th style="text-align:left">Horse · jockey</th>${[...Array(f)].map((_,q)=>`<th>${q+1}</th>`).join("")}<th>Total</th>${UI.z?"<th>0s</th>":""}</tr>${rows.map((i,k)=>{const z=v.hs[i];return `<tr class="${k<3?"g"+(k+1):""}"><td>${k+1}</td><td><span class="bd" style="background:${z.color}">${i+1}</span></td><td class="nm"><b>${esc(z.name)}</b> <i>· ${esc(z.jockey)}</i></td>${z.ranks.slice(0,f).map(r=>`<td${r===0?' class="z0"':""}>${r}</td>`).join("")}<td><b>${pts(z)}</b></td>${UI.z?`<td>${zero(z)}</td>`:""}</tr>`}).join("")}</table>`)}
 function myHorse(){const m=S&&S.result&&S.result.horses.find(z=>!z.ai&&z.owner===S.you);return m?m.name:""}
-async function usePower(power){const note=$("#powerNote");try{const extra={power};if(power==="block")extra.target=$("#blockTarget")?.value;const n=await call("/api/power",Object.assign({},session,extra));S=n;err="";if(V&&n.rc){applyRc(n.rc);syncRaceState(n)}updatePowerControls()}catch(e){if(note)note.textContent=e.message}}
+async function usePower(power){const note=$("#powerNote");try{const n=await call("/api/power",Object.assign({},session,{power}));S=n;err="";if(V&&n.rc){applyRc(n.rc);syncRaceState(n)}updatePowerControls()}catch(e){if(note)note.textContent=e.message}}
 function updatePowerControls(){if(!V||!$("#powerbar"))return;const counts=S?.your_powers||{},own=myHorse(),frame=Number(S?.rc?.frame)||0,events=S?.power_events||[],playing=S?.rc?.state==="play"&&!V.done,enoughDistance=frame+FPS<=(Number(S?.distance)||V.D)*FPS;
   const active=events.filter(e=>e.start_frame<=frame&&frame<e.end_frame),ownActive=active.some(e=>e.horse===own);
   for(const [kind,id] of [["whip","pwWhip"],["spur","pwSpur"],["block","pwBlock"]]){const b=$("#"+id),c=$("#"+id+"Count");if(c)c.textContent=counts[kind]??0;if(b)b.disabled=!playing||!enoughDistance||!(counts[kind]>0)||(kind!=="block"&&ownActive)}
-  const target=$("#blockTarget")?.value,blockTargetActive=active.some(e=>e.horse===target);const block=$("#pwBlock");if(block)block.disabled=!playing||!enoughDistance||!(counts.block>0)||blockTargetActive;
-  const select=$("#blockTarget");if(select)select.disabled=!playing||!enoughDistance||!(counts.block>0);
-  if(active.length)$("#powerNote").textContent=active.map(e=>`${e.power} on ${e.horse} · ${(Math.max(0,e.end_frame-frame)/FPS).toFixed(1)}f left`).join(" · ");else $("#powerNote").textContent=playing?(enoughDistance?"Powers start now and last exactly 1 furlong.":"Not enough distance left for a full furlong power."):"Powers are ready when the host is running the race."}
+  const positions=V.hs.map((h,i)=>({name:h.name,pos:V.pos[i]})),ownPos=positions.find(h=>h.name===own)?.pos??0,ahead=positions.filter(h=>h.name!==own&&h.pos>ownPos).sort((a,b)=>a.pos-b.pos),target=ahead[0]?.name,targetActive=active.some(e=>e.horse===target);const block=$("#pwBlock");if(block)block.disabled=!playing||!enoughDistance||!(counts.block>0)||!target||targetActive;
+  if(active.length)$("#powerNote").textContent=active.map(e=>`${e.power} on ${e.horse} · ${(Math.max(0,e.end_frame-frame)/FPS).toFixed(1)}f left`).join(" · ");else $("#powerNote").textContent=playing?(enoughDistance?(target?`Block will target ${target}. Powers last 1 furlong.`:"No horse ahead to block."):"Not enough distance left for a full furlong power."):"Powers are ready when the host is running the race."}
 function syncRaceState(state){if(!V||!state?.result||V.key!==state.code+"|"+state.round)return;const byName=new Map(state.result.horses.map(h=>[h.name,h]));V.hs.forEach(h=>{const next=byName.get(h.name);if(next)Object.assign(h,next)});
   const events=state.power_events||[],signature=JSON.stringify(events);V.powerEvents=events;if(signature!==V.powerSignature){const frame=Math.max(0,Math.floor(target()));V.powerSignature=signature;V.frame=0;V.pos.fill(0);V.fin.fill(null);V.done=false;V.allFin=null;V.lref=null;V.fnum=0;V.shown=-1;V.rkKey=null;let steps=0;while(V.frame<frame&&!V.done&&steps++<20000)vStep();vRender();paintTable();vPanels()}updatePowerControls()}
 function paintTable(){const R=S&&S.result;if(!R||!V||!$("#rtab"))return;const shown=V.done?R.distance:Math.min(V.D,Math.floor(V.frame/FPS));V.shown=shown;const done=V.done;
@@ -248,7 +252,9 @@ function draw(){
       <label>Distance <select id="dist" onchange="setDistance()" ${S.host?"":"disabled"}>${[...Array(20)].map((_,i)=>`<option value="${i+5}" ${i+5===D?"selected":""}>${i+5} furlongs</option>`).join("")}</select></label>
       <label>AI horses <select id="ai" onchange="setAi()" ${S.host?"":"disabled"}>${[...Array(S.max_ai+1)].map((_,i)=>`<option ${i===S.ai?"selected":""}>${i}</option>`).join("")}</select></label></div>
       <p class="mut">${S.host?"You choose the distance and the AI horses. Changing the distance clears everybody's plan.":"The host chooses the distance and the AI horses."}</p>
-      <p class="mut"><b>Power allowance per player at ${D}f:</b> ${S.power_limits?.whip??"–"} Whips, ${S.power_limits?.spur??"–"} Spurs, ${S.power_limits?.block??"–"} Blocks. Fractional counts round up, with at least 1 of each.</p></div>`;
+      <p class="mut"><b>Power allowance per player at ${D}f:</b> ${S.power_limits?.whip??"–"} Whips, ${S.power_limits?.spur??"–"} Spurs, ${S.power_limits?.block??"–"} Blocks. Fractional counts round up, with at least 1 of each.</p>
+      <h3>Power strength · ${S.field_size} horses</h3><p class="mut">Strength is measured in rank places and scales with the field. Defaults: Spur improves by half the field; Whip improves by half of Spur; Block worsens the horse ahead by the same amount as Whip. You can adjust each percentage.</p>
+      ${[["whip","Whip",25],["spur","Spur",50],["block","Block",25]].map(([k,label,def])=>`<label class="effectrow">${label} <input id="pe_${k}" type="range" min="0" max="100" step="5" value="${S.power_effect_pct?.[k]??def}" ${S.host?`oninput="previewPowerEffects()" onchange="setPowerEffects()"`:"disabled"}><b id="pe_${k}v">${(S.power_effect_ranks?.[k]??S.field_size*def/100).toFixed(2)} ranks (${S.power_effect_pct?.[k]??def}%)</b></label>`).join("")}</div>`;
     if(S.ai_field&&S.ai_field.length)h+=`<div class="card"><h2>🤖 AI opponents in this race</h2><div class="scroll"><table><tr><th>Horse</th>${[...Array(D)].map((_,i)=>`<th>${i+1}</th>`).join("")}</tr>${S.ai_field.map(z=>`<tr><td class="n">${esc(z.name)}${z.stable?`<br><small class="mut">${esc(z.stable)} · real, estimated</small>`:`<br><small class="mut">made-up plan</small>`}</td>${z.plan.map(v=>`<td>${v||"·"}</td>`).join("")}</tr>`).join("")}</table></div><p class="mut">These AI trainings are open for everybody. Adjust your own training to beat them. Other players' trainings stay secret.</p></div>`;
     if(S.last&&S.last.horses&&S.last.horses.length)h+=`<div class="card"><h2>Previous race (${S.last.distance}f)</h2><div class="scroll"><table><tr><th>#</th><th>Horse</th><th>Points</th><th>Training</th></tr>${S.last.horses.map(z=>`<tr class="${z.you?"me":""}"><td>${z.position}</td><td class="n">${esc(z.name)}${z.ai?" 🤖":""}${z.stable?`<br><small class="mut">${esc(z.stable)}</small>`:""}${z.you?" <b>(you)</b>":""}</td><td>${z.total}</td><td style="font-size:12px">${z.plan?z.plan.join(", "):"secret"}</td></tr>`).join("")}</table></div><p class="mut">Your training from last race is filled in below${S.your_last&&S.your_last.length===D?"":" (only when the distance is the same)"} - change it if you like. ${S.host?"New AI opponents are drawn at the start; change the number of AI horses or the distance above.":"The host can change the AI horses and the distance."}</p></div>`;
     const key=S.code+"|"+S.round+"|"+D;if(draftKey!==key){draftKey=key;planDraft=S.your_plan?S.your_plan.slice():(S.your_last&&S.your_last.length===D?S.your_last.slice():null)}
@@ -273,7 +279,7 @@ function draw(){
       <div class="card" id="rnext" style="display:none">${S.host?`<button onclick="act('/api/next')">🔁 Race again (same room)</button>`:`<span class="mut">The host can start another race in this room.</span>`}</div>`;
     pendingView=[R,key];
   }
-  h+=`<div class="err">${esc(err)}</div>`;a.innerHTML=h;
+  h+=`<div class="err">${esc(err)}</div>`;a.innerHTML=h;if(S.phase==="lobby")previewPowerEffects();
   if(pendingView){const p=pendingView;pendingView=null;startView(p[0],p[1],S.rc)}else{cancelAnimationFrame(vraf);V=null}
   if(S.phase==="lobby")updTot();
 }

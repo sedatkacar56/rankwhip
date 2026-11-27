@@ -6,7 +6,7 @@ Race rule (same as the tool): in every furlong the horse with the HIGHER number 
 ties are broken at random (equal speeds, no jockeys). Rank points are added over all furlongs: the LOWEST total wins.
 No outside libraries: python3 server.py   (uses the PORT environment variable, default 8000).
 """
-import json, os, random, secrets, string, threading, time
+import json, math, os, random, secrets, string, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -24,13 +24,28 @@ MAX_PLAYERS = 12
 MAX_AI = 8
 MAX_BODY = 20000
 RACE_FPS = 50
-POWER_SHIFT = {"whip": -1, "spur": -2, "block": 1}
+RACE_BASE = 51
+RACE_RUNON = 10
+POWER_TYPES = {"whip", "spur", "block"}
+DEFAULT_POWER_EFFECTS = {"whip": 0.25, "spur": 0.5, "block": 0.25}
 
 
 def power_counts(distance):
     """Round each fractional allowance up, so short races retain every power type."""
     whips = max(1, (int(distance) + 2) // 3)
     return {"whip": whips, "spur": max(1, (whips + 2) // 3), "block": max(1, (whips + 1) // 2)}
+
+
+def clean_power_effects(values, fallback=None):
+    base = fallback or DEFAULT_POWER_EFFECTS
+    out = {}
+    for kind in POWER_TYPES:
+        try:
+            value = float(values.get(kind, base[kind])) if isinstance(values, dict) else float(base[kind])
+        except (TypeError, ValueError):
+            value = float(base[kind])
+        out[kind] = max(0.0, min(1.0, value)) if math.isfinite(value) else float(base[kind])
+    return out
 AI_NAMES = ["Thunder Bolt", "Silver Arrow", "Desert Wind", "Night Rider", "Golden Gate", "Storm Chaser", "Red Comet",
             "Blue Lagoon", "Iron Duke", "Lucky Star", "Wild Flame", "Misty Lane", "Royal Quest", "Shadow Dancer"]
 
@@ -166,6 +181,37 @@ def apply_power_events(room):
     result["tie_for_win"] = sum(horse["total"] == order[0]["total"] for horse in order) > 1
 
 
+def current_race_positions(room, frame):
+    """Reconstruct live positions using the viewer's 50-frame furlong movement rule."""
+    result = room["result"]
+    horses = result["horses"]
+    distance = result["distance"]
+    count = len(horses)
+    positions = {horse["name"]: 0.0 for horse in horses}
+    events = room.get("power_events", [])
+    for frame_start in range(max(0, math.ceil(frame))):
+        fraction = max(0.0, min(frame, frame_start + 1) - frame_start)
+        if not fraction:
+            continue
+        frame_number = frame_start + 1
+        furlong = frame_number // RACE_FPS
+        for horse in horses:
+            if frame_number > distance * RACE_FPS:
+                positions[horse["name"]] += (RACE_BASE - RACE_RUNON) * fraction
+                continue
+            base_ranks = horse.get("base_ranks", horse["ranks"])
+            base = base_ranks[min(furlong, distance - 1)]
+            positions[horse["name"]] += (RACE_BASE - base) * fraction
+            for event in events:
+                if event["horse"] != horse["name"]:
+                    continue
+                overlap = max(0.0, min(frame_start + 1, event["end_frame"]) - max(frame_start, event["start_frame"]))
+                if overlap:
+                    shifted = max(0.0, min(count - 1.0, base + event["shift"]))
+                    positions[horse["name"]] += (base - shifted) * overlap
+    return positions
+
+
 # ---------- rooms ----------
 def code_new():
     while True:
@@ -192,6 +238,9 @@ def room_state(room, token):
               players=[dict(name=p["name"], horse=p["horse"]["name"], color=p["horse"]["color"], ready=p["plan"] is not None, host=p["token"] == room["host"]) for p in room["players"]],
               your_plan=me["plan"] if me else None, your_powers=dict(me.get("powers", power_counts(room["distance"]))) if me else {},
               power_limits=power_counts(room["distance"]), max_ai=MAX_AI,
+              power_effect_pct={k: round(v * 100) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
+              power_effect_ranks={k: round(v * (len(room["players"]) + room["ai"]), 2) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
+              field_size=len(room["players"]) + room["ai"],
               your_horse=dict(name=me["horse"]["name"], color=me["horse"]["color"], style=me["horse"]["style"], speeds=me["horse"]["speeds"][:room["distance"]],
                               jockey=me["horse"]["jockey"]["name"], jspeeds=me["horse"]["jockey"]["speeds"][:room["distance"]]) if me else None)
     if room["phase"] == "lobby":
@@ -286,7 +335,7 @@ def api(path, d):
         tok = secrets.token_hex(12)
         c = code_new()
         hn = clean_name(d.get("horse")) or (name + "'s horse")
-        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=2, phase="lobby", round=1, result=None, power_events=[],
+        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=2, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS),
                         players=[dict(name=name, token=tok, plan=None, powers=power_counts(12), horse=make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[0]))])
         return dict(code=c, token=tok)
     room = need_room(d)
@@ -326,6 +375,14 @@ def api(path, d):
             for p in room["players"]:
                 p["plan"] = None
                 p["powers"] = power_counts(D)
+        if isinstance(d.get("power_effect_pct"), dict):
+            values = {}
+            for k, v in d["power_effect_pct"].items():
+                try:
+                    values[k] = float(v) / 100
+                except (TypeError, ValueError):
+                    continue
+            room["power_effects"] = clean_power_effects(values, room.get("power_effects", DEFAULT_POWER_EFFECTS))
         room["distance"], room["ai"] = D, ai
         return room_state(room, me["token"])
     if path == "/api/plan":
@@ -381,8 +438,8 @@ def api(path, d):
             rc.update(state="play", base_t=now)
         elif a == "speed":
             v = float(d.get("speed", 1))
-            if v not in (0.25, 0.5, 1.0, 2.0, 4.0, 10.0):
-                raise Err("Bad speed.")
+            if not math.isfinite(v) or not 0.25 <= v <= 10 or abs(v * 4 - round(v * 4)) > 1e-8:
+                raise Err("Speed must be between 0.25x and 10x in 0.25x steps.")
             rc.update(base_frame=cur, base_t=now, speed=v)
         elif a == "skip" and rc["state"] != "card":
             rc.update(state="pause", base_frame=1e6)
@@ -396,7 +453,7 @@ def api(path, d):
         if rc["state"] != "play":
             raise Err("Start or resume the race before using a power.")
         kind = str(d.get("power", "")).lower()
-        if kind not in POWER_SHIFT:
+        if kind not in POWER_TYPES:
             raise Err("Choose Whip, Spur, or Block.")
         powers = me.setdefault("powers", power_counts(room["distance"]))
         if powers.get(kind, 0) <= 0:
@@ -405,14 +462,23 @@ def api(path, d):
         if cur + RACE_FPS > room["result"]["distance"] * RACE_FPS:
             raise Err("There is not enough race left for a full furlong power.")
         own_horse = me["horse"]["name"]
-        target = own_horse if kind in ("whip", "spur") else clean_name(d.get("target"))
+        target = own_horse
+        shift_fraction = room.get("power_effects", DEFAULT_POWER_EFFECTS)[kind]
+        magnitude = len(room["result"]["horses"]) * shift_fraction
+        shift = -magnitude if kind in ("whip", "spur") else magnitude
+        if kind == "block":
+            positions = current_race_positions(room, cur)
+            ahead = [(positions[h["name"]] - positions.get(own_horse, 0), h["name"]) for h in room["result"]["horses"] if h["name"] != own_horse and positions[h["name"]] > positions.get(own_horse, 0)]
+            if not ahead:
+                raise Err("There is no horse ahead of you to block right now.")
+            target = min(ahead)[1]
         race_names = {horse["name"] for horse in room["result"]["horses"]}
         if target not in race_names or (kind == "block" and target == own_horse):
             raise Err("Block must target another horse in this race.")
         for event in room.get("power_events", []):
             if event["horse"] == target and event["start_frame"] <= cur < event["end_frame"]:
                 raise Err("That horse already has an active power.")
-        event = dict(power=kind, horse=target, by=me["name"], shift=POWER_SHIFT[kind], start_frame=cur, end_frame=cur + RACE_FPS)
+        event = dict(power=kind, horse=target, by=me["name"], shift=shift, start_frame=cur, end_frame=cur + RACE_FPS)
         room.setdefault("power_events", []).append(event)
         powers[kind] -= 1
         apply_power_events(room)
