@@ -542,9 +542,10 @@ def api(path, d):
         elif room.get("horse_mode") == "choose": player["horse"] = None
         return dict(code=room["code"], token=tok)
     if path == "/api/state":
+        me = need_player(room, d)
         if room.get("rc"):
             advance_ai_powers(room, frame_now(room["rc"]))
-        return room_state(room, d.get("token"))
+        return room_state(room, me["token"])
     me = need_player(room, d)
     host = me["token"] == room["host"]
     if path == "/api/horse-search":
@@ -769,6 +770,21 @@ def api(path, d):
         elif host:
             room["host"] = room["players"][0]["token"]
         return dict(ok=True)
+    if path == "/api/kick":
+        if not host:
+            raise Err("Only the host can remove a player.")
+        if room["phase"] != "lobby":
+            raise Err("Players can only be removed before the race starts.")
+        target_name = clean_name(d.get("player_name"))
+        target = next((p for p in room["players"] if p["name"].casefold() == target_name.casefold()), None)
+        if not target:
+            raise Err("That player is no longer in the room.")
+        if target["token"] == room["host"]:
+            raise Err("The host cannot remove themselves.")
+        room["players"].remove(target)
+        if room.get("horse_mode") == "random":
+            assign_random_roster(room)
+        return room_state(room, me["token"])
     raise Err("Unknown request.")
 
 
