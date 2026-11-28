@@ -27,7 +27,7 @@ def load_json_file(name, fallback):
 HORSE_CATALOG = load_json_file("horse_catalog.json", [])
 HORSE_BY_ID = {str(i): h for i, h in enumerate(HORSE_CATALOG)}
 TRAINING_LIBRARY = load_json_file("training_library.json", {})
-JOCKEY_CATALOG = load_json_file("jockey_catalog.json", [])
+JOCKEY_CATALOG = load_json_file("jockey_catalog_private.json", load_json_file("jockey_catalog.json", []))
 JOCKEY_BY_NAME = {j.get("name"): j for j in JOCKEY_CATALOG if isinstance(j, dict) and j.get("name")}
 ROOMS = {}
 MAX_ROOMS = 300
@@ -467,7 +467,8 @@ def room_state(room, token):
     st = dict(code=room["code"], phase=room["phase"], distance=room["distance"], ai=room["ai"], round=room["round"],
               host=bool(me and me["token"] == room["host"]), you=me["name"] if me else None,
               players=[dict(name=p["name"], horse=p["horse"]["name"] if p.get("horse") else "Choose a horse", color=p["horse"]["color"] if p.get("horse") else HORSE_COLORS[0], ready=player_ready(room,p), host=p["token"] == room["host"]) for p in room["players"]],
-              horse_mode=room.get("horse_mode", "own"), roster_available=bool(HORSE_CATALOG), training_library_available=bool(TRAINING_LIBRARY), jockey_names=[dict(name=j["name"], quality=j.get("quality", "estimate")) for j in JOCKEY_CATALOG],
+              horse_mode=room.get("horse_mode", "own"), roster_available=bool(HORSE_CATALOG), training_library_available=bool(TRAINING_LIBRARY), jockey_names=[dict(name=j["name"], stable=j.get("stable", ""), group=j.get("group", ""), quality=j.get("quality", "estimate")) for j in JOCKEY_CATALOG],
+              hide_ai_training=bool(room.get("hide_ai_training", True)),
               your_horse_id=me["horse"].get("roster_id") if me and me.get("horse") else None,
               your_jockey_choice=me.get("jockey_choice") if me else None,
               your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, your_powers={**room_power_counts(room), **(me.get("powers", {}) if me else {})},
@@ -483,11 +484,11 @@ def room_state(room, token):
                               jockey=me["horse"]["jockey"]["name"], jspeeds=me["horse"]["jockey"]["speeds"][:room["distance"]]) if me and me.get("horse") else None)
     if room["phase"] == "lobby":
         ensure_ai(room)
-        st["ai_field"] = [dict(name=e["name"], stable=e["stable"], real=e["real"], plan=e["plan"], style=e["style"], jockey=e["jockey"]["name"]) for e in room["ai_field"]]
+        st["ai_field"] = [dict(name=e["name"], stable=e["stable"], real=e["real"], plan=None if room.get("hide_ai_training", True) else e["plan"], style=e["style"], jockey=e["jockey"]["name"]) for e in room["ai_field"]]
     lt = room.get("last")
     if lt and room["phase"] == "lobby":
         st["last"] = dict(distance=lt["distance"], horses=[dict(name=h["name"], stable=h["stable"], ai=h["ai"], position=h["position"], total=h["total"],
-                          plan=h["plan"] if (h["ai"] or (not h.get("roster_id") and me and h["owner"] == me["name"])) else None, you=bool(me and not h["ai"] and h["owner"] == me["name"])) for h in lt["horses"]])
+                          plan=h["plan"] if ((h["ai"] and not room.get("hide_ai_training", True)) or (not h["ai"] and not h.get("roster_id") and me and h["owner"] == me["name"])) else None, you=bool(me and not h["ai"] and h["owner"] == me["name"])) for h in lt["horses"]])
         st["your_last"] = me.get("last_plan") if me else None
     if room["phase"] == "done":
         R = room["result"]
@@ -496,8 +497,10 @@ def room_state(room, token):
             c = dict(h)
             c["savg"] = round(sum(h["speeds"]) / max(1, len(h["speeds"])))
             c["javg"] = round(sum(h["jspeeds"]) / max(1, len(h["jspeeds"])))
-            if h["ai"]:                                          # AI trainings are shown to everybody; their speeds stay hidden
+            if h["ai"]:
                 c["speeds"], c["jspeeds"] = None, None
+                if room.get("hide_ai_training", True):
+                    c["plan"] = None
             elif h.get("roster_id") or not me or h["owner"] != me["name"]: # roster plans stay secret even from the rider
                 c["plan"], c["speeds"], c["jspeeds"] = None, None, None
             hs.append(c)
@@ -593,7 +596,7 @@ def api(path, d):
         c = code_new()
         hn = clean_name(d.get("horse")) or (name + "'s horse")
         own = make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[0])
-        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, shield_enabled=False, shield_duration=1, horse_mode="own", power_count_settings=power_counts(12), power_counts_custom=False, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS), chat=[], pokes=[], next_chat_id=0, next_poke_id=0,
+        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, hide_ai_training=True, shield_enabled=False, shield_duration=1, horse_mode="own", power_count_settings=power_counts(12), power_counts_custom=False, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS), chat=[], pokes=[], next_chat_id=0, next_poke_id=0,
                         players=[dict(name=name, token=tok, plan=None, powers=power_counts(12), horse=own, own_horse=own, jockey_choice=None, jockey_random=own["jockey"]["name"])])
         add_room_message(ROOMS[c], "Room", f"{name} created the room.", "system")
         return dict(code=c, token=tok)
@@ -702,6 +705,8 @@ def api(path, d):
             room["shield_duration"] = min(room.get("shield_duration", 1), D)
         if "ai_use_powers" in d:
             room["ai_use_powers"] = bool(d["ai_use_powers"])
+        if "hide_ai_training" in d:
+            room["hide_ai_training"] = bool(d["hide_ai_training"])
         if "shield_enabled" in d:
             room["shield_enabled"] = bool(d["shield_enabled"])
             for player in room["players"]:
