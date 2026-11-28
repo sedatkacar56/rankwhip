@@ -352,7 +352,7 @@ def room_state(room, token):
     st = dict(code=room["code"], phase=room["phase"], distance=room["distance"], ai=room["ai"], round=room["round"],
               host=bool(me and me["token"] == room["host"]), you=me["name"] if me else None,
               players=[dict(name=p["name"], horse=p["horse"]["name"] if p.get("horse") else "Choose a horse", color=p["horse"]["color"] if p.get("horse") else HORSE_COLORS[0], ready=player_ready(room,p), host=p["token"] == room["host"]) for p in room["players"]],
-              horse_mode=room.get("horse_mode", "own"), jockey_names=[dict(name=j["name"], quality=j.get("quality", "estimate")) for j in JOCKEY_CATALOG],
+              horse_mode=room.get("horse_mode", "own"), roster_available=bool(HORSE_CATALOG), training_library_available=bool(TRAINING_LIBRARY), jockey_names=[dict(name=j["name"], quality=j.get("quality", "estimate")) for j in JOCKEY_CATALOG],
               your_horse_id=me["horse"].get("roster_id") if me and me.get("horse") else None,
               your_jockey_choice=me.get("jockey_choice") if me else None,
               your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, your_powers=dict(me.get("powers", power_counts(room["distance"]))) if me else {},
@@ -516,6 +516,8 @@ def api(path, d):
         mode = d.get("horse_mode", room.get("horse_mode", "own"))
         if mode not in ("own", "random", "choose"):
             raise Err("Choose own, random, or choose horse mode.")
+        if mode != "own" and not HORSE_CATALOG:
+            raise Err("Roster horse choices are unavailable on this server.")
         distance_changed = D != room["distance"]
         room["distance"], room["ai"] = D, ai
         if "ai_use_powers" in d:

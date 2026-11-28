@@ -8,6 +8,7 @@
 - Local data files: `horse_catalog.json` (all observed horse names, stable, training at 5-24f, ability where available), `training_library.json`, and `jockey_catalog.json`. They are `.gitignore`d because they contain private StableKing data. Do not push/deploy without the owner explicitly approving.
 - 3,547 horses are in the local catalog; 3,521 have a training source and can be selected. The remaining 26 have a horse profile but no observed training, so search shows them disabled. Opponent plans are Clever estimates; owner-saved plans are marked saved; distance conversions are marked estimate.
 - Host sets the distance; players choose training individually only in own-horse mode. Jockey choice is per-player. Random assignments are unique and redraw on Race Again.
+- When catalogs are absent (for example, a code-only Render deploy), the server rejects roster mode and hides the roster, jockey, and preset controls; manual own-horse play remains available.
 
 Read this first, then README.md. Owner writes short broken English: answer short and plain, lead with the answer, say what is a guess, tables are fine.
 

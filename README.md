@@ -18,7 +18,7 @@ AI horses use random plans in several styles (flat, levels, spikes, equal share,
 Open http://localhost:8000 . Phones on the same wifi: http://<your-mac-ip>:8000 . No libraries needed (Python 3.9+).
 
 ## Deploy on Render (free)
-The local `horse_catalog.json`, `training_library.json`, and `jockey_catalog.json` contain real horse/stable names and private training material. They are excluded from Git. Do not publish these files or deploy this version until the owner explicitly approves; a deploy without them will not offer roster horses or training sets.
+The local `horse_catalog.json`, `training_library.json`, and `jockey_catalog.json` contain real horse/stable names and private training material. They are excluded from Git. Do not publish these files or deploy this version until the owner explicitly approves. A code-only deploy hides roster/jockey/preset controls and leaves the default manual mode available.
 
 1. Put this folder in a GitHub repository (private is fine) only after the owner approves the data release.
 2. Render dashboard -> New -> Web Service -> pick the repo. Render reads `render.yaml` (runtime Python, start command `python3 server.py`, health check `/health`).
