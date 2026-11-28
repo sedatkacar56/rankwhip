@@ -29,6 +29,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .code{font-size:34px;letter-spacing:6px;font-weight:800;color:var(--acc)}
 .chip{display:inline-block;padding:3px 10px;border-radius:99px;border:1px solid var(--line);margin:2px;font-size:14px}
 .chip .kickbtn{padding:2px 7px;margin-left:6px;border-radius:12px;background:#a7352e;color:#fff;font-size:11px}
+.chip .pokebtn{padding:2px 7px;margin-left:5px;border-radius:12px;background:#536cb7;color:#fff;font-size:11px}
 .chip.ok{background:var(--acc);color:#fff;border-color:var(--acc)}
 .plan{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
 .plan label{display:block;font-size:12px;color:var(--mut);text-align:center}
@@ -36,6 +37,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .training-bars{display:flex;align-items:flex-end;gap:4px;min-height:126px;margin:8px 0 12px;padding:8px;overflow-x:auto;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--bg) 72%,transparent)}
 .training-bar{display:flex;flex:1 0 22px;min-width:22px;height:108px;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;font-size:10px;color:var(--mut)}
 .training-bar b{font-size:10px;color:var(--ink)}.training-bar .bar-track{display:flex;align-items:flex-end;justify-content:center;width:100%;height:76px;background:#7c8b7c30;border-radius:4px 4px 0 0}.training-bar i{display:block;width:70%;min-height:0;background:linear-gradient(#49c889,#1f7a4d);border-radius:4px 4px 0 0}.training-bar small{font-size:9px}
+.room-chat-log{max-height:150px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--bg) 65%,transparent);margin:8px 0}.room-chat-line{padding:4px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.room-chat-line:last-child{border-bottom:0}.room-chat-line.system{color:var(--mut);font-style:italic}.room-chat-line b{color:var(--acc)}.room-chat-row{display:flex;gap:7px}.room-chat-row input{flex:1;min-width:0}.room-chat-row button{white-space:nowrap}.room-chat-status{min-height:1.2em;color:var(--bad);font-size:12px}.room-toast{position:fixed;z-index:20000;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:min(92vw,460px);padding:12px 16px;border:2px solid #ffda60;border-radius:12px;background:#17251bf2;color:#fff;box-shadow:0 4px 20px #0009;font-weight:800;text-align:center;pointer-events:none}
+.previous-race summary{cursor:pointer;font-weight:800;color:var(--acc);padding:4px}.previous-race[open] summary{margin-bottom:10px}
 .tot{font-weight:700} .tot.bad{color:var(--bad)} .tot.good{color:var(--acc)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px} th,td{border:1px solid var(--line);padding:4px 6px;text-align:center;white-space:nowrap}
@@ -121,7 +124,7 @@ th.cur{background:#ffe9a8}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=null,session=null,err="",planDraft=null,draftKey="",poll=0;
-let powerCountSaveTimer=0,powerCountSaveQueue=Promise.resolve(),racePanDrag=null;
+let powerCountSaveTimer=0,powerCountSaveQueue=Promise.resolve(),racePanDrag=null,seenPokeRoom="",seenPokeId=0,roomToastTimer=0;
 let racePanX=0;
 let linkedRoomCode=(new URLSearchParams(location.search).get("room")||"").trim().toUpperCase();
 let horseMatches=[],horseSearchLoaded=false,horseSearchTimer=0,horseQueryValue="",trainingCats=["Champion / Classic","BDT beater","Bronze / Silver · Bronze","Bronze / Silver · Silver","Top trainings","Default plans"],trainingChoices=[],trainingCat="",trainingLoadedFor="";
@@ -137,13 +140,21 @@ async function call(path,body){
 function updateInviteAddress(code){const url=new URL(location.href);if(code)url.searchParams.set("room",code);else url.searchParams.delete("room");history.replaceState(null,"",url);linkedRoomCode=code||""}
 function roomInviteUrl(code=S?.code){const url=new URL(location.href);if(code)url.searchParams.set("room",code);return url.href}
 async function copyRoomInvite(){const url=roomInviteUrl();try{await navigator.clipboard.writeText(url);const status=$("#inviteStatus");if(status)status.textContent="Invite link copied."}catch(e){window.prompt("Copy this room invite link:",url)}}
+async function copyTraining(){const p=curPlan(),text=`${S?.distance||p.length}f training: ${p.join(", ")} (total ${p.reduce((a,b)=>a+b,0)})`;try{await navigator.clipboard.writeText(text);const status=$("#trainingCopyStatus");if(status)status.textContent="Training copied."}catch(e){window.prompt("Copy your training:",text)}}
+function showRoomToast(message){let el=$("#roomToast");if(!el){el=document.createElement("div");el.id="roomToast";el.className="room-toast";document.body.appendChild(el)}el.textContent=message;el.hidden=false;clearTimeout(roomToastTimer);roomToastTimer=setTimeout(()=>{el.hidden=true},5000)}
+function handleRoomPokes(state,initial=false){if(!state||!session)return;const key=state.code;if(initial||seenPokeRoom!==key){seenPokeRoom=key;seenPokeId=Math.max(0,...(state.pokes||[]).map(x=>Number(x.id)||0));return}for(const poke of state.pokes||[]){if((Number(poke.id)||0)<=seenPokeId)continue;seenPokeId=Math.max(seenPokeId,Number(poke.id)||0);showRoomToast(`👋 ${poke.from_name}: ${poke.message}`);try{navigator.vibrate?.([180,70,180])}catch(e){}}}
+async function sendRoomMessage(){const input=$("#roomChatInput"),status=$("#roomChatStatus"),message=(input?.value||"").trim();if(!message)return;try{S=await call("/api/chat",Object.assign({},session,{message}));if(input)input.value="";if(status)status.textContent="";draw()}catch(e){if(status)status.textContent=e.message}}
+async function pokeRoom(playerName=""){if(!S?.host)return;const message="Please join the room and get ready for the race.";try{S=await call("/api/poke",Object.assign({},session,{player_name:playerName,message}));err="";draw()}catch(e){err=e.message;draw()}}
+function pokePlayer(index){const player=S?.players?.[index];if(player&&!player.host)pokeRoom(player.name)}
+function roomChatMarkup(){return `<div class="card" id="roomChat"><h2>💬 Room messages</h2><div class="room-chat-log" id="roomChatLog">${(S.chat||[]).length?(S.chat||[]).map(m=>`<div class="room-chat-line ${m.kind==="system"?"system":""}"><b>${esc(m.name)}</b> ${esc(m.text)}</div>`).join(""):"<div class=\"mut\">No messages yet. Say hello or share the room link.</div>"}</div><div class="room-chat-row"><input id="roomChatInput" maxlength="240" placeholder="Write a message…" onkeydown="if(event.key==='Enter'){event.preventDefault();sendRoomMessage()}"><button onclick="sendRoomMessage()">Send</button></div><div class="room-chat-status" id="roomChatStatus"></div></div>`}
+function refreshRoomChat(){const log=$("#roomChatLog");if(!log||!S)return;const signature=JSON.stringify(S.chat||[]);if(log.dataset.signature===signature)return;const wasBottom=log.scrollHeight-log.scrollTop-log.clientHeight<36;log.dataset.signature=signature;log.innerHTML=(S.chat||[]).length?(S.chat||[]).map(m=>`<div class="room-chat-line ${m.kind==="system"?"system":""}"><b>${esc(m.name)}</b> ${esc(m.text)}</div>`).join(""):"<div class=\"mut\">No messages yet. Say hello or share the room link.</div>";if(wasBottom)log.scrollTop=log.scrollHeight}
 async function kickPlayer(index){const target=S?.players?.[index];if(!S?.host||!target||target.host)return;if(!window.confirm(`Remove ${target.name} from this room?`))return;await act("/api/kick",{player_name:target.name})}
 async function create(solo=false){const n=$("#nm").value,hh=$("#hn").value;try{const j=await call("/api/create",{name:n,horse:hh,ai:solo?10:2});session={code:j.code,token:j.token};updateInviteAddress(j.code);horseSearchLoaded=false;horseMatches=[];horseQueryValue="";save();err="";tick()}catch(e){err=e.message;draw()}}
 async function join(){const n=$("#nm").value,hh=$("#hn").value,c=$("#cd").value.trim().toUpperCase();try{const j=await call("/api/join",{code:c,name:n,horse:hh});session={code:j.code,token:j.token};updateInviteAddress(j.code);horseSearchLoaded=false;horseMatches=[];horseQueryValue="";save();err="";tick()}catch(e){err=e.message;draw()}}
 function leave(){if(session)call("/api/leave",session).catch(()=>{});session=null;S=null;save();draw()}
 async function tick(){
   if(!session){draw();return}
-  try{S=await call("/api/state?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token));err=""}
+  try{S=await call("/api/state?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token));handleRoomPokes(S,true);err=""}
   catch(e){err=e.message;if(/not found|not in this room/i.test(err)){session=null;S=null;save()}}
   draw();
 }
@@ -174,7 +185,7 @@ function clearPlan(){fill(Array(S.distance).fill(0))}
 function fill(r){document.querySelectorAll(".plan input").forEach((i,k)=>i.value=r[k]);planDraft=r;updTot()}
 function submitPlan(){const p=curPlan();planDraft=p;act("/api/plan",{plan:p})}
 
-const FPS=50,BASE=51,RUNON=10,LAYERS=[90,70,90,280,47,31,120],TILE=2518;
+const FPS=50,BASE=51,LAYERS=[90,70,90,280,47,31,120],TILE=2518;
 let V=null,vraf=0;
 const lsGet=(k,d)=>{try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||"{}"))}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let LAY=lsGet("frLay",{size:100,gap:null,names:true}),UI=lsGet("frUi",{rk:false,tr:false,z:false});
@@ -229,8 +240,7 @@ function startView(R,key,rc){cancelAnimationFrame(vraf);const hs=lanes(R),n=hs.l
   hs.forEach((hz,i)=>{h+=`<div class="vlane" id="L${i}" style="z-index:${i+1}"><img src="assets/Horse${i%12+1}.gif"></div>`});
   hs.forEach((hz,i)=>{h+=`<div class="nl" id="N${i}" style="background:${hz.color}ee"><b>${i+1}</b><i> ${esc(hz.name)}</i></div>`});
   $("#world").innerHTML=h;$("#world").style.width=(5000*D+$("#view").clientWidth)+"px";layoutPanels();layoutLiveBoard();
-  V={key,hs,n,D,sx,rc:null,rcAt:0,replay:rc?rc.replay:0,pos:Array(n).fill(0),fin:Array(n).fill(null),frame:0,done:false,lref:null,allFin:null,shown:-1,rk:"",rkKey:null,fnum:0,powerEvents:S?.power_events||[],powerSignature:JSON.stringify(S?.power_events||[]),
-     finishPos:D*FPS*(BASE-1)-1450,tk:hs.map(z=>z.position*1e-6)};
+  V={key,hs,n,D,sx,rc:null,rcAt:0,replay:rc?rc.replay:0,pos:Array(n).fill(0),fin:Array(n).fill(null),frame:0,done:false,lref:null,allFin:null,shown:-1,rk:"",rkKey:null,fnum:0,powerEvents:S?.power_events||[],powerSignature:JSON.stringify(S?.power_events||[])};
   const mine=hs.find(z=>z.plan);
   const shownT=hs.filter(z=>z.plan);
   $("#trp").innerHTML=`<div class="trh"><b>Trainings</b> <span class="mut">(your own and the AI horses' - real trainings from our data; other players stay secret)</span><button onclick="event.stopPropagation();vToggle('tr')" aria-label="Hide trainings">Hide</button></div>`+(shownT.length?`<table><tr><th></th>${[...Array(D)].map((_,f)=>`<th data-f="${f}">${f+1}</th>`).join("")}<th>Σ</th></tr>${shownT.map(z=>`<tr><td class="nm"><span class="bd" style="background:${z.color}">${hs.indexOf(z)+1}</span> ${esc(z.name)}${z.ai&&z.stable?`<br><small class="mut">${esc(z.stable)}${z.real?" · real, estimated":""}</small>`:""}</td>${z.plan.map((v,f)=>`<td data-f="${f}">${v||"·"}</td>`).join("")}<td><b>${z.plan.reduce((x,y)=>x+y,0)}</b></td></tr>`).join("")}</table>`:`<div style="padding:8px 10px">No trainings to show.</div>`);
@@ -248,19 +258,19 @@ function cardHtml(R,hs){const D=R.distance,me=S&&S.you;
 async function vCmd(a,sp){try{const j=await call("/api/race",{code:session.code,token:session.token,action:a,speed:sp});S=j;if(V&&j.rc){applyRc(j.rc);updatePowerControls()}}catch(e){err=e.message}}
 function powerStep(hz,f,frameStart){const baseRanks=hz.base_ranks||hz.ranks,base=baseRanks[Math.min(f,baseRanks.length-1)]||0;let step=BASE-base;
   for(const event of V.powerEvents||[]){if(event.horse!==hz.name)continue;const overlap=Math.max(0,Math.min(frameStart+1,event.end_frame)-Math.max(frameStart,event.start_frame));if(!overlap)continue;const shifted=Math.max(0,Math.min(V.n-1,base+event.shift));step+=(base-shifted)*overlap}return step}
-function vStep(){const v=V,D=v.D;v.frame++;const f=Math.floor(v.frame/FPS),frameStart=v.frame-1;
-  v.hs.forEach((hz,i)=>{const x=f<D?powerStep(hz,f,frameStart):(v.frame<=D*FPS?BASE:BASE-RUNON);v.pos[i]+=x;if(v.fin[i]===null&&v.pos[i]>=v.finishPos)v.fin[i]=v.frame+v.tk[i]});
-  if(v.fin.every(x=>x!==null)){if(v.allFin==null)v.allFin=v.frame;if(v.frame>=Math.max(D*FPS+1+10*v.n,v.allFin+10))v.done=true}}
+function vStep(){const v=V,D=v.D;v.frame++;const f=Math.floor((v.frame-1)/FPS),frameStart=v.frame-1;
+  if(f<D)v.hs.forEach((hz,i)=>{const x=powerStep(hz,f,frameStart);v.pos[i]+=x});
+  if(v.frame>=D*FPS){v.done=true;v.allFin=v.frame;v.fin.fill(v.frame)}}
 function vLoop(t){if(!V||!$("#view"))return;
   const tg=Math.floor(target());let g=0;while(V.frame<tg&&!V.done&&g++<(tg-V.frame>200?20000:6))vStep();
   vRender();if(Math.min(V.D,Math.floor(V.frame/FPS))!==V.shown||V.done&&V.shown<V.D)paintTable();
-  if(!V.done||(V.rc&&V.rc.state==="play"))vraf=requestAnimationFrame(vLoop);else setTimeout(()=>{if(V)vraf=requestAnimationFrame(vLoop)},400)}
+  if(!V.done)vraf=requestAnimationFrame(vLoop)}
 function vRender(){const v=V,D=v.D,vw=$("#view").clientWidth,sw=Math.max(320,vw-200),sx=v.sx,pp=v.pos.map(p=>p/2),lead=Math.max(...pp);
   if(v.lref==null||v.frame<=D*FPS+1)v.lref=lead;
   let x=pp.map(p=>sx+p-Math.max(0,v.lref-(sw-sx)));if(vw<=700){const lo=Math.min(...pp),span=Math.max(1,Math.max(...pp)-lo),spriteW=112*LAY.size/100,leftEdge=Math.min(vw-16,spriteW+6),rightEdge=Math.max(leftEdge,vw-6);x=pp.map(p=>leftEdge+(p-lo)/span*(rightEdge-leftEdge))}const rate=(D*5000-sw+50)/(D*FPS),off=rate*Math.max(0,Math.min(v.frame,D*FPS+2));
   $("#world").style.transform=`translateX(${-off+racePanX}px)`;document.querySelectorAll(".layer").forEach(l=>l.style.transform=`translateX(${-(off%TILE)+racePanX}px)`);
   const lw=112*LAY.size/100;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),event=(v.powerEvents||[]).find(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame),name=$("#N"+i);lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);lane.classList.toggle("ai-power-active",!!event?.ai);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;name.style.left=(vw<=700?x[i]+off+4:x[i]+off-lw-4)+"px"});
-  const lf=Math.max(0,Math.min(D,Math.max(...v.pos)/(v.finishPos/D))),fn=Math.min(D,Math.floor(lf)+1);
+  const lf=Math.max(0,Math.min(D,v.frame/FPS)),fn=Math.min(D,Math.floor(lf)+1);
   $("#skd").textContent=lf.toFixed(2)+" f";$("#skb").style.width=(lf>=D?100:(lf%1)*100)+"%";$("#skb2").style.width=(lf/D*100)+"%";
   $("#vinfo").textContent=v.done?"Race finished · "+D+"f":`Furlong ${fn} of ${D}${myHorse()?" · your horse: "+myHorse():""}`;
   if(v.frame>0&&!v.done&&fn!==v.fnum){v.fnum=fn;const b=$("#fban");b.innerHTML=`<b>Furlong ${fn}</b><small>${fn===D?"last furlong!":(D-fn)+" to go"}</small>`;b.classList.remove("show");void b.offsetWidth;b.classList.add("show")}
@@ -303,7 +313,7 @@ function draw(){
   if(S&&S.phase==="lobby"&&S.horse_mode==="choose"&&!horseSearchLoaded)searchHorseList(horseQueryValue);
   if(S&&S.phase==="lobby"&&S.horse_mode==="own"&&trainingCat&&trainingLoadedFor!==S.distance+"|"+trainingCat)loadTrainingChoices(trainingCat);
   document.body.classList.toggle("race-scene",!!(S&&S.phase==="done"));
-  if(S&&S.phase==="done"&&session&&V&&V.key===S.code+"|"+S.round&&$("#view"))return;   /* never rebuild the track while the race is running */
+  if(S&&S.phase==="done"&&session&&V&&V.key===S.code+"|"+S.round&&$("#view")){refreshRoomChat();return}   /* never rebuild the track while the race is running */
   if(!session||!S){
     a.innerHTML=`<div class="card"><h2>Join or start a race</h2>
       <div class="row"><input id="nm" placeholder="Your name" maxlength="20" autocomplete="off"><input id="hn" placeholder="Your horse name" maxlength="20" autocomplete="off"></div>
@@ -311,9 +321,10 @@ function draw(){
       <p class="mut">or join with a room code:</p>
       <div class="row"><input id="cd" placeholder="CODE" value="${esc(linkedRoomCode)}" maxlength="4" style="width:100px;text-transform:uppercase"><button class="sec" onclick="join()">Join room</button></div>
       <div class="err">${esc(err)}</div></div>`;return}
-  const D=S.distance;let h=`<div class="card"><div class="row" style="justify-content:space-between"><div><span class="mut">Room code</span><div class="code">${esc(S.code)}</div><button class="sec" onclick="copyRoomInvite()">🔗 Copy full room invite link</button> <small id="inviteStatus" class="mut"></small></div><div class="mut">You: <b>${esc(S.you||"")}</b>${S.host?" (host)":""} · Round ${S.round}<br>${S.host&&S.phase==="done"?`<button class="again" onclick="act('/api/next')">🔁 Race again with the same players</button>`:""}<br><a href="#" onclick="leave();return false">Leave room</a></div></div>
-    <div>${S.players.map((p,i)=>`<span class="chip ${p.ready?"ok":""}"><span class="dot" style="background:${p.color}"></span>${esc(p.horse)} <small>(${esc(p.name)})</small>${p.host?" ★":""}${S.phase==="lobby"?(p.ready?" ✓ ready":" …"):""}${S.host&&S.phase==="lobby"&&!p.host?`<button class="kickbtn" onclick="kickPlayer(${i})" title="Remove ${esc(p.name)} from this room">Kick</button>`:""}</span>`).join("")}</div></div>`;
+  const D=S.distance;let h=`<div class="card"><div class="row" style="justify-content:space-between"><div><span class="mut">Room code</span><div class="code">${esc(S.code)}</div><button class="sec" onclick="copyRoomInvite()">🔗 Copy full room invite link</button> <small id="inviteStatus" class="mut"></small>${S.host&&S.phase==="lobby"?`<div style="margin-top:7px"><button class="sec" onclick="pokeRoom()">👋 Nudge everyone</button> <small class="mut">Shows a message and vibrates if their device supports it.</small></div>`:""}</div><div class="mut">You: <b>${esc(S.you||"")}</b>${S.host?" (host)":""} · Round ${S.round}<br>${S.host&&S.phase==="done"?`<button class="again" onclick="act('/api/next')">🔁 Race again with the same players</button>`:""}<br><a href="#" onclick="leave();return false">Leave room</a></div></div>
+    <div>${S.players.map((p,i)=>`<span class="chip ${p.ready?"ok":""}"><span class="dot" style="background:${p.color}"></span>${esc(p.horse)} <small>(${esc(p.name)})</small>${p.host?" ★":""}${S.phase==="lobby"?(p.ready?" ✓ ready":" …"):""}${S.host&&S.phase==="lobby"&&!p.host?`<button class="pokebtn" onclick="pokePlayer(${i})" title="Send ${esc(p.name)} a nudge">Poke</button><button class="kickbtn" onclick="kickPlayer(${i})" title="Remove ${esc(p.name)} from this room">Kick</button>`:""}</span>`).join("")}</div></div>`;
   if(S.phase==="lobby"){
+    h+=roomChatMarkup();
     h+=`<div class="card"><h2>Race settings</h2><div class="row">
       <label>Distance <select id="dist" onchange="setDistance()" ${S.host?"":"disabled"}>${[...Array(20)].map((_,i)=>`<option value="${i+5}" ${i+5===D?"selected":""}>${i+5} furlongs</option>`).join("")}</select></label>
       <label>AI horses <select id="ai" onchange="setAi()" ${S.host?"":"disabled"}>${[...Array(S.max_ai+1)].map((_,i)=>`<option ${i===S.ai?"selected":""}>${i}</option>`).join("")}</select></label>
@@ -334,7 +345,8 @@ function draw(){
       <select id="jockeyChoice" ${S.your_jockey_choice?"":"disabled"} onchange="saveJockey()"><option value="">Choose a jockey…</option>${(S.jockey_names||[]).map((j,i)=>`<option value="${i}" ${j.name===S.your_jockey_choice?"selected":""}>${esc(j.name)}${j.quality==="estimate"?" · estimate":""}</option>`).join("")}</select>
       <span class="mut">${S.your_jockey_choice?"Selected jockey: "+esc(S.your_jockey_choice):"Leave unchecked for a random jockey."}</span>`:`<p class="mut">The selected jockey list is unavailable here; a random jockey will be used.</p>`}<div class="err" id="optErr"></div></div>`;
     if(S.ai_field&&S.ai_field.length)h+=`<div class="card"><h2>🤖 AI opponents in this race</h2><div class="scroll"><table><tr><th>Horse</th>${[...Array(D)].map((_,i)=>`<th>${i+1}</th>`).join("")}</tr>${S.ai_field.map(z=>`<tr><td class="n">${esc(z.name)}${z.stable?`<br><small class="mut">${esc(z.stable)} · real, estimated</small>`:`<br><small class="mut">made-up plan</small>`}</td>${z.plan.map(v=>`<td>${v||"·"}</td>`).join("")}</tr>`).join("")}</table></div><p class="mut">These AI trainings are open for everybody. Adjust your own training to beat them. Other players' trainings stay secret.</p></div>`;
-    if(S.last&&S.last.horses&&S.last.horses.length)h+=`<div class="card"><h2>Previous race (${S.last.distance}f)</h2><div class="scroll"><table><tr><th>#</th><th>Horse</th><th>Points</th><th>Training</th></tr>${S.last.horses.map(z=>`<tr class="${z.you?"me":""}"><td>${z.position}</td><td class="n">${esc(z.name)}${z.ai?" 🤖":""}${z.stable?`<br><small class="mut">${esc(z.stable)}</small>`:""}${z.you?" <b>(you)</b>":""}</td><td>${z.total}</td><td style="font-size:12px">${z.plan?z.plan.join(", "):"secret"}</td></tr>`).join("")}</table></div><p class="mut">Your training from last race is filled in below${S.your_last&&S.your_last.length===D?"":" (only when the distance is the same)"} - change it if you like. ${S.host?"New AI opponents are drawn at the start; change the number of AI horses or the distance above.":"The host can change the AI horses and the distance."}</p></div>`;
+    let previousRaceHtml="";
+    if(S.last&&S.last.horses&&S.last.horses.length)previousRaceHtml=`<details class="card previous-race"><summary>Previous race results · ${S.last.distance}f (tap to open)</summary><div class="scroll"><table><tr><th>#</th><th>Horse</th><th>Points</th><th>Training</th></tr>${S.last.horses.map(z=>`<tr class="${z.you?"me":""}"><td>${z.position}</td><td class="n">${esc(z.name)}${z.ai?" 🤖":""}${z.stable?`<br><small class="mut">${esc(z.stable)}</small>`:""}${z.you?" <b>(you)</b>":""}</td><td>${z.total}</td><td style="font-size:12px">${z.plan?z.plan.join(", "):"secret"}</td></tr>`).join("")}</table></div><p class="mut">Your training from last race is filled in below${S.your_last&&S.your_last.length===D?"":" (only when the distance is the same)"} - change it if you like. ${S.host?"New AI opponents are drawn at the start; change the number of AI horses or the distance above.":"The host can change the AI horses and the distance."}</p></details>`;
     const key=S.code+"|"+S.round+"|"+D;if(draftKey!==key){draftKey=key;planDraft=S.your_plan?S.your_plan.slice():(S.your_last&&S.your_last.length===D?S.your_last.slice():null)}
     const vals=planDraft&&planDraft.length===D?planDraft:(S.your_plan||Array(D).fill(0));
     const YH=S.your_horse,eff=YH?YH.speeds.map((v,i)=>v+YH.jspeeds[i]):[],mx=Math.max(1,...eff),mn=Math.min(...eff,mx);
@@ -346,7 +358,7 @@ function draw(){
         ${trainingCat?`<label>Training plan <select id="trainingChoice" onchange="useTrainingChoice()"><option value="">Choose a ${D}f plan…</option>${trainingChoices.map((x,i)=>`<option value="${i}">${esc(x.name)}${x.quality==="estimate"?" · estimate":""}</option>`).join("")}</select></label>`:""}</div><p class="mut">A selected plan fills the boxes below; you can edit it before locking in.</p></div>`;
       h+=`<div class="card"><h2>Your secret training (${D} furlongs)</h2><p class="mut">Training points by furlong</p><div class="training-bars" id="trainingBars">${vals.map((v,i)=>{const q=Math.max(0,Math.min(100,Number(v)||0));return `<div class="training-bar" title="Furlong ${i+1}: ${q} points"><b>${q}</b><div class="bar-track"><i style="height:${q}%"></i></div><small>${i+1}f</small></div>`}).join("")}</div><div class="plan">${vals.map((v,i)=>`<div><label>${i+1}</label><input type="number" inputmode="numeric" min="0" max="100" value="${v}" oninput="updTot()"><span class="sps">${eff[i]!==undefined?"⚡"+eff[i]:""}</span></div>`).join("")}</div>
         <div class="row" style="margin-top:10px"><span id="tot" class="tot">0 / 100</span>
-        <button id="sub" onclick="submitPlan()">${S.your_plan?"Update my training":"Lock in my training"}</button>
+        <button id="sub" onclick="submitPlan()">${S.your_plan?"Update my training":"Lock in my training"}</button><button class="sec" onclick="copyTraining()">📋 Copy training</button><small id="trainingCopyStatus" class="mut" role="status"></small>
         <button class="sec" onclick="randPlan()">Random</button><button class="sec" onclick="flatPlan()">Even</button><button class="sec" onclick="clearPlan()">Clear</button></div>
         <p class="mut">${S.your_plan?"✓ Locked in. You can change it until the host starts. Nobody else can see it.":"Put points on each furlong: the numbers must add up to exactly 100."}</p></div>`;
     }else h+=`<div class="card"><h2>Your assigned horse: ${esc(YH?.name||"Choose a horse above")}</h2><p class="mut">The host’s distance selects this horse’s training automatically. The training plan stays secret from you and all other players. Only Whip, Spur, and Block are yours to control.</p></div>`;
@@ -354,14 +366,15 @@ function draw(){
       h+=`<div class="card"><button onclick="startRace()" ${wait.length||S.players.length+S.ai<2?"disabled":""}>🏁 Start the race</button>
       <span class="mut"> ${wait.length?"Waiting for: "+esc(wait.join(", ")):(S.players.length+S.ai<2?"Add an AI horse or wait for a friend.":"Everybody is ready.")}</span></div>`}
     else h+=`<div class="card mut">Waiting for the host to start the race…</div>`;
+    h+=previousRaceHtml;
   }else{
     const R=S.result,key=S.code+"|"+S.round;
     h+=`<div class="card"><div id="rhead"></div>${viewHtml(R)}<div id="rsum"></div><div class="scroll" id="rtab"></div>
       <p class="mut">Small numbers are rank points for each furlong (0 = won it, green). Manual trainings and AI trainings are shown as allowed by the room rules. Random and chosen horse plans stay secret, including from the rider. ⚡ = equal training decided by horse + jockey speed; 🎲 = equal training and speed decided at random.</p></div>
-      <div class="card" id="rnext" style="display:none">${S.host?`<button onclick="act('/api/next')">🔁 Race again (same room)</button>`:`<span class="mut">The host can start another race in this room.</span>`}</div>`;
+      ${roomChatMarkup()}<div class="card" id="rnext" style="display:none">${S.host?`<button onclick="act('/api/next')">🔁 Race again (same room)</button>`:`<span class="mut">The host can start another race in this room.</span>`}</div>`;
     pendingView=[R,key];
   }
-  h+=`<div class="err">${esc(err)}</div>`;a.innerHTML=h;if(S.phase==="lobby")previewPowerEffects();
+  h+=`<div class="err">${esc(err)}</div>`;a.innerHTML=h;refreshRoomChat();if(S.phase==="lobby")previewPowerEffects();
   if(pendingView){const p=pendingView;pendingView=null;startView(p[0],p[1],S.rc)}else{cancelAnimationFrame(vraf);V=null}
   if(S.phase==="lobby")updTot();
 }
@@ -372,7 +385,7 @@ async function tickQuiet(){
     const ae=document.activeElement,old=S;
     const typing=ae&&ae.tagName==="INPUT"&&old&&old.phase==="lobby"&&n.phase==="lobby"&&old.round===n.round&&old.distance===n.distance;
     if(!old||old.round!==n.round||old.distance!==n.distance||old.horse_mode!==n.horse_mode){horseSearchLoaded=false;horseMatches=[]}
-    S=n;err="";if(V&&n.rc&&n.phase==="done"){applyRc(n.rc);syncRaceState(n)}
+    handleRoomPokes(n);S=n;err="";if(V&&n.rc&&n.phase==="done"){applyRc(n.rc);syncRaceState(n)}
     if(typing)return; /* never redraw while someone types a number */
     if(!old||JSON.stringify(old)!==JSON.stringify(n))draw();
   }catch(e){if(/not found|not in this room/i.test(e.message)){session=null;S=null;save();err=e.message}draw()}

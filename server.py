@@ -304,7 +304,7 @@ def current_race_positions(room, frame):
         if not fraction:
             continue
         frame_number = frame_start + 1
-        furlong = frame_number // RACE_FPS
+        furlong = (frame_number - 1) // RACE_FPS
         for horse in horses:
             if frame_number > distance * RACE_FPS:
                 positions[horse["name"]] += (RACE_BASE - RACE_RUNON) * fraction
@@ -418,6 +418,8 @@ def room_state(room, token):
               power_effect_pct={k: round(v * 100) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
               power_effect_ranks={k: round(v * (len(room["players"]) + room["ai"]), 2) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
               field_size=len(room["players"]) + room["ai"],
+              chat=room.get("chat", [])[-40:],
+              pokes=[dict(id=n["id"], from_name=n.get("from_name", "Host"), message=n["message"], at=n["at"]) for n in room.get("pokes", []) if me and n.get("from_token") != token and n.get("to") in (None, token)],
               your_horse=dict(name=me["horse"]["name"], stable=me["horse"].get("stable", ""), color=me["horse"]["color"], style=me["horse"]["style"], speeds=me["horse"]["speeds"][:room["distance"]],
                               jockey=me["horse"]["jockey"]["name"], jspeeds=me["horse"]["jockey"]["speeds"][:room["distance"]]) if me and me.get("horse") else None)
     if room["phase"] == "lobby":
@@ -446,6 +448,17 @@ def room_state(room, token):
         if rc:
             st["rc"] = dict(state=rc["state"], speed=rc["speed"], replay=rc["replay"], frame=frame_now(rc), server_time=time.time(), fps=1000.0 / (100 + 5 * rc["n"]))
     return st
+
+
+def add_room_message(room, name, text, kind="message"):
+    room.setdefault("chat", [])
+    room["next_chat_id"] = room.get("next_chat_id", 0) + 1
+    room["chat"].append(dict(id=room["next_chat_id"], name=name, text=text, kind=kind, at=int(time.time())))
+    room["chat"] = room["chat"][-80:]
+
+
+def clean_room_message(value, limit=240):
+    return " ".join(str(value or "").split()).strip()[:limit]
 
 
 def frame_now(rc):
@@ -516,8 +529,9 @@ def api(path, d):
         c = code_new()
         hn = clean_name(d.get("horse")) or (name + "'s horse")
         own = make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[0])
-        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, horse_mode="own", power_count_settings=power_counts(12), power_counts_custom=False, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS),
+        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, horse_mode="own", power_count_settings=power_counts(12), power_counts_custom=False, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS), chat=[], pokes=[], next_chat_id=0, next_poke_id=0,
                         players=[dict(name=name, token=tok, plan=None, powers=power_counts(12), horse=own, own_horse=own, jockey_choice=None, jockey_random=own["jockey"]["name"])])
+        add_room_message(ROOMS[c], "Room", f"{name} created the room.", "system")
         return dict(code=c, token=tok)
     room = need_room(d)
     if path == "/api/join":
@@ -538,6 +552,7 @@ def api(path, d):
         own = make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[len(room["players"]) % len(HORSE_COLORS)])
         player=dict(name=name, token=tok, plan=None, powers=room_power_counts(room), horse=own, own_horse=own, jockey_choice=None, jockey_random=own["jockey"]["name"])
         room["players"].append(player)
+        add_room_message(room, "Room", f"{name} joined the room.", "system")
         if room.get("horse_mode") == "random": assign_random_roster(room, redraw=False)
         elif room.get("horse_mode") == "choose": player["horse"] = None
         return dict(code=room["code"], token=tok)
@@ -562,6 +577,35 @@ def api(path, d):
         cats=sorted(TRAINING_LIBRARY)
         if not category:return dict(categories=cats,plans=[])
         return dict(categories=cats,plans=TRAINING_LIBRARY.get(category,{}).get(str(room["distance"]),[]))
+    if path == "/api/chat":
+        message = clean_room_message(d.get("message"))
+        if not message:
+            raise Err("Write a message first.")
+        add_room_message(room, me["name"], message)
+        return room_state(room, me["token"])
+    if path == "/api/poke":
+        if not host:
+            raise Err("Only the host can poke players.")
+        if room["phase"] != "lobby":
+            raise Err("Pokes are available before the race starts.")
+        target_name = clean_name(d.get("player_name"))
+        if target_name:
+            targets = [p for p in room["players"] if p["name"].casefold() == target_name.casefold()]
+            if not targets or targets[0] is me:
+                raise Err("Choose another player to poke.")
+        else:
+            targets = [p for p in room["players"] if p is not me]
+        if not targets:
+            raise Err("No other players are in the room yet.")
+        message = clean_room_message(d.get("message"), 120) or "Please join the room and get ready for the race."
+        room.setdefault("pokes", [])
+        for target in targets:
+            room["next_poke_id"] = room.get("next_poke_id", 0) + 1
+            room["pokes"].append(dict(id=room["next_poke_id"], to=target["token"], from_token=me["token"], from_name=me["name"], message=message, at=int(time.time())))
+        room["pokes"] = room["pokes"][-80:]
+        recipients = ", ".join(p["name"] for p in targets)
+        add_room_message(room, "Room", f"{me['name']} nudged {recipients}: {message}", "system")
+        return room_state(room, me["token"])
     if path == "/api/settings":
         if not host:
             raise Err("Only the host can change the race.")
@@ -683,6 +727,7 @@ def api(path, d):
                 fm.setdefault(hz["name"].lower(), []).append(hz["position"])
         room["phase"] = "done"
         room["rc"] = dict(state="card", speed=1.0, base_frame=0.0, base_t=time.time(), replay=0, n=len(entries))
+        add_room_message(room, "Room", "The race is starting!", "system")
         return room_state(room, me["token"])
     if path == "/api/race":
         if not host:
@@ -764,6 +809,7 @@ def api(path, d):
             for p in room["players"]: p["horse"] = None
         return room_state(room, me["token"])
     if path == "/api/leave":
+        add_room_message(room, "Room", f"{me['name']} left the room.", "system")
         room["players"] = [p for p in room["players"] if p is not me]
         if not room["players"]:
             del ROOMS[room["code"]]
@@ -781,6 +827,7 @@ def api(path, d):
             raise Err("That player is no longer in the room.")
         if target["token"] == room["host"]:
             raise Err("The host cannot remove themselves.")
+        add_room_message(room, "Room", f"{target['name']} was removed by the host.", "system")
         room["players"].remove(target)
         if room.get("horse_mode") == "random":
             assign_random_roster(room)
