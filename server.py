@@ -45,7 +45,7 @@ DEFAULT_POWER_EFFECTS = {"whip": 0.25, "spur": 0.5, "block": 0.25}
 
 
 def power_counts(distance):
-    """Set the standard power allowances; optional Shield starts disabled."""
+    """Set standard power allowances; optional Shield starts disabled."""
     whips = max(1, (int(distance) + 2) // 3)
     return {"whip": whips, "spur": max(1, (whips + 2) // 3), "block": max(1, (whips + 1) // 2), "shield": 0}
 
@@ -378,10 +378,10 @@ def advance_ai_powers(room, frame):
         inventory = inventories.setdefault(name, dict(limits))
         live_events = [e for e in room.get("power_events", []) if e["start_frame"] <= frame < e["end_frame"]]
         if (room.get("shield_enabled") and inventory.get("shield", 0) > 0
-                and frame + room.get("shield_duration", 1) * RACE_FPS <= finish
+                and frame < finish
                 and any(e.get("power") == "block" and e["horse"] == name for e in live_events)
                 and not any(e.get("power") == "shield" and e["horse"] == name for e in live_events)):
-            duration = room.get("shield_duration", 1) * RACE_FPS
+            duration = min(room.get("shield_duration", 1) * RACE_FPS, finish - frame)
             room.setdefault("power_events", []).append(dict(power="shield", horse=name, by=name, ai=True, shift=0,
                 start_frame=frame, end_frame=frame + duration))
             inventory["shield"] -= 1
@@ -398,7 +398,8 @@ def advance_ai_powers(room, frame):
             active_shield = any(e.get("power") == "shield" and e["horse"] == name for e in active_events)
             shield_duration = room.get("shield_duration", 1) * RACE_FPS
             if (room.get("shield_enabled") and inventory.get("shield", 0) > 0 and incoming_block
-                    and not active_shield and next_frame + shield_duration <= finish):
+                    and not active_shield and next_frame < finish):
+                shield_duration = min(shield_duration, finish - next_frame)
                 room.setdefault("power_events", []).append(dict(power="shield", horse=name, by=name, ai=True, shift=0,
                     start_frame=next_frame, end_frame=next_frame + shield_duration))
                 inventory["shield"] -= 1
@@ -687,10 +688,12 @@ def api(path, d):
         shield_duration = None
         if "shield_duration" in d:
             shield_duration = d["shield_duration"]
-            if isinstance(shield_duration, bool) or not isinstance(shield_duration, int) or shield_duration not in (1, 2):
-                raise Err("Shield duration must be 1 or 2 furlongs.")
+            if isinstance(shield_duration, bool) or not isinstance(shield_duration, int) or not 1 <= shield_duration <= D:
+                raise Err("Shield duration must be from 1 furlong up to the race distance.")
         distance_changed = D != room["distance"]
         room["distance"], room["ai"] = D, ai
+        if distance_changed and shield_duration is None:
+            room["shield_duration"] = min(room.get("shield_duration", 1), D)
         if "ai_use_powers" in d:
             room["ai_use_powers"] = bool(d["ai_use_powers"])
         if "shield_enabled" in d:
@@ -837,8 +840,9 @@ def api(path, d):
         if powers.get(kind, 0) <= 0:
             raise Err("You have no " + kind + " uses left.")
         cur = frame_now(rc)
-        duration = room.get("shield_duration", 1) * RACE_FPS if kind == "shield" else RACE_FPS
-        if cur + duration > room["result"]["distance"] * RACE_FPS:
+        finish = room["result"]["distance"] * RACE_FPS
+        duration = min(room.get("shield_duration", 1) * RACE_FPS, finish - cur) if kind == "shield" else RACE_FPS
+        if duration <= 0 or (kind != "shield" and cur + duration > finish):
             raise Err("There is not enough race left for the full power duration.")
         own_horse = me["horse"]["name"]
         target = own_horse
