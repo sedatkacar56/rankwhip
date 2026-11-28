@@ -506,6 +506,9 @@ def api(path, d):
         name = clean_name(d.get("name"))
         if not name:
             raise Err("Write your name first.")
+        initial_ai = int(d.get("ai", 2))
+        if not 0 <= initial_ai <= min(MAX_AI, MAX_RUNNERS - 1):
+            raise Err("Choose 0 to 23 AI horses.")
         purge()
         if len(ROOMS) >= MAX_ROOMS:
             raise Err("Too many rooms right now. Try again later.")
@@ -513,7 +516,7 @@ def api(path, d):
         c = code_new()
         hn = clean_name(d.get("horse")) or (name + "'s horse")
         own = make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[0])
-        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=2, ai_use_powers=False, horse_mode="own", power_count_settings=power_counts(12), phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS),
+        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, horse_mode="own", power_count_settings=power_counts(12), phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS),
                         players=[dict(name=name, token=tok, plan=None, powers=power_counts(12), horse=own, own_horse=own, jockey_choice=None, jockey_random=own["jockey"]["name"])])
         return dict(code=c, token=tok)
     room = need_room(d)

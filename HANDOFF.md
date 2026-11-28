@@ -3,7 +3,9 @@
 ## 2026-11-27 local features
 - The latest local changes add host-wide horse mode: own named horse/manual plan, random roster horse with hidden plan, or a horse each player selects from a name/stable search.
 - Host can set per-race Whip/Spur/Block use counts from 0–24 per runner and restore the distance-based defaults (12f defaults: 4/2/2). AI and human inventories use the same saved room settings. Changing distance restores defaults.
+- Start screen includes a separate solo room button with 10 AI; no second human is needed. The host still submits a training in own-horse mode.
 - Race appearance has a per-device switch: Current (default) or full-width StableKing-style track view, saved in localStorage.
+- The live ranks/trainings panel group is draggable by the header on mouse or touch; its position persists locally.
 - Per-player jockey: choose from the local jockey list or leave unchecked for random. Chosen jockeys use saved 24f speed ratings where available (49 jockeys) or opponent race-derived speed estimates (66); those estimates are labeled in the list.
 - One jockey name always maps to one fixed 24f speed vector from `jockey_catalog.json`; if missing, fallback speeds use `random.Random("jockey:" + name)`. A player's random catalog jockey is picked once and retained across mode/distance changes and Race Again. AI horse names get stable jockey assignments too.
 - Own-horse manual plan can be filled from distance-specific Champion/Classic, BDT, Bronze/Silver, Top, or Default plans; the player may edit before locking.
