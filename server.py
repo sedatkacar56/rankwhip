@@ -413,7 +413,7 @@ def room_state(room, token):
               your_horse_id=me["horse"].get("roster_id") if me and me.get("horse") else None,
               your_jockey_choice=me.get("jockey_choice") if me else None,
               your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, your_powers=dict(me.get("powers", room_power_counts(room))) if me else {},
-              power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), max_ai=min(MAX_AI, MAX_RUNNERS - len(room["players"])),
+              power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), power_counts_custom=bool(room.get("power_counts_custom", False)), max_ai=min(MAX_AI, MAX_RUNNERS - len(room["players"])),
               ai_use_powers=bool(room.get("ai_use_powers", False)),
               power_effect_pct={k: round(v * 100) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
               power_effect_ranks={k: round(v * (len(room["players"]) + room["ai"]), 2) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
@@ -516,7 +516,7 @@ def api(path, d):
         c = code_new()
         hn = clean_name(d.get("horse")) or (name + "'s horse")
         own = make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[0])
-        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, horse_mode="own", power_count_settings=power_counts(12), phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS),
+        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, horse_mode="own", power_count_settings=power_counts(12), power_counts_custom=False, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS),
                         players=[dict(name=name, token=tok, plan=None, powers=power_counts(12), horse=own, own_horse=own, jockey_choice=None, jockey_random=own["jockey"]["name"])])
         return dict(code=c, token=tok)
     room = need_room(d)
@@ -579,6 +579,9 @@ def api(path, d):
         if mode != "own" and not HORSE_CATALOG:
             raise Err("Roster horse choices are unavailable on this server.")
         updated_power_counts = clean_power_counts(d.get("power_counts"), D) if "power_counts" in d else None
+        use_default_counts = bool(d.get("use_default_power_counts", False))
+        if use_default_counts:
+            updated_power_counts = power_counts(D)
         distance_changed = D != room["distance"]
         room["distance"], room["ai"] = D, ai
         if "ai_use_powers" in d:
@@ -597,15 +600,20 @@ def api(path, d):
                     p["horse"] = None
                     p["plan"] = None
         if distance_changed:
-            room["power_count_settings"] = power_counts(D)
             for p in room["players"]:
                 p["plan"] = None
-                p["powers"] = room_power_counts(room)
+            if not room.get("power_counts_custom", False):
+                room["power_count_settings"] = power_counts(D)
+                for p in room["players"]:
+                    p["powers"] = room_power_counts(room)
             if room.get("horse_mode") == "random": assign_random_roster(room)
             elif room.get("horse_mode") == "choose":
                 for p in room["players"]: p["horse"] = None
         if updated_power_counts is not None:
             room["power_count_settings"] = updated_power_counts
+            room["power_counts_custom"] = not use_default_counts
+            for p in room["players"]:
+                p["powers"] = dict(updated_power_counts)
         if isinstance(d.get("power_effect_pct"), dict):
             values = {}
             for k, v in d["power_effect_pct"].items():

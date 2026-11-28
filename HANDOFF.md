@@ -2,7 +2,7 @@
 
 ## 2026-11-27 local features
 - The latest local changes add host-wide horse mode: own named horse/manual plan, random roster horse with hidden plan, or a horse each player selects from a name/stable search.
-- Host can set per-race Whip/Spur/Block use counts from 0–24 per runner and restore the distance-based defaults (12f defaults: 4/2/2). AI and human inventories use the same saved room settings. Changing distance restores defaults.
+- Host can set per-race Whip/Spur/Block use counts from 0–24 per runner and restore the distance-based defaults (12f defaults: 4/2/2). AI and human inventories use the same saved room settings. Custom counts persist across distance changes until defaults are explicitly restored.
 - Start screen includes a separate solo room button with 10 AI; no second human is needed. The host still submits a training in own-horse mode.
 - Race appearance has a per-device switch: Current (default) or full-width StableKing-style track view, saved in localStorage.
 - The live ranks/trainings panel group is draggable by the header on mouse or touch; its position persists locally.
