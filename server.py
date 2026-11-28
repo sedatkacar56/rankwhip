@@ -6,7 +6,7 @@ Race rule (same as the tool): in every furlong the horse with the HIGHER number 
 ties are broken at random (equal speeds, no jockeys). Rank points are added over all furlongs: the LOWEST total wins.
 No outside libraries: python3 server.py   (uses the PORT environment variable, default 8000).
 """
-import json, math, os, random, secrets, string, threading, time
+import hmac, json, math, os, random, secrets, string, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -32,6 +32,7 @@ JOCKEY_BY_NAME = {j.get("name"): j for j in JOCKEY_CATALOG if isinstance(j, dict
 ROOMS = {}
 MAX_ROOMS = 300
 ROOM_TTL = 6 * 3600
+ROOM_CREATE_PASSWORD = os.environ.get("ROOM_CREATE_PASSWORD", "")
 MAX_PLAYERS = 24
 MAX_AI = 23
 MAX_RUNNERS = 24
@@ -574,6 +575,11 @@ def need_player(room, d):
 
 def api(path, d):
     if path == "/api/create":
+        supplied_password = str(d.get("room_password", ""))
+        if not ROOM_CREATE_PASSWORD:
+            raise Err("Room creation is unavailable until the host password is configured.")
+        if not hmac.compare_digest(supplied_password, ROOM_CREATE_PASSWORD):
+            raise Err("Room creation password is incorrect.")
         name = clean_name(d.get("name"))
         if not name:
             raise Err("Write your name first.")
