@@ -27,7 +27,7 @@ def load_json_file(name, fallback):
 HORSE_CATALOG = load_json_file("horse_catalog.json", [])
 HORSE_BY_ID = {str(i): h for i, h in enumerate(HORSE_CATALOG)}
 TRAINING_LIBRARY = load_json_file("training_library.json", {})
-JOCKEY_CATALOG = load_json_file("jockey_catalog_private.json", load_json_file("jockey_catalog.json", []))
+JOCKEY_CATALOG = load_json_file("jockey_catalog.json", [])
 JOCKEY_BY_NAME = {j.get("name"): j for j in JOCKEY_CATALOG if isinstance(j, dict) and j.get("name")}
 ROOMS = {}
 MAX_ROOMS = 300
