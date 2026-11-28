@@ -787,6 +787,12 @@ def api(path, d):
         for k, e in enumerate(room["ai_field"]):
             entries.append(dict(e, color=HORSE_COLORS[(len(room["players"]) + k) % len(HORSE_COLORS)]))
         room["result"] = simulate(room["distance"], entries, rnd)
+        # Give every runner a unique, shared starting lane for this race.  This
+        # changes only its top-to-bottom track position, never race scoring.
+        lane_order = list(range(1, len(room["result"]["horses"]) + 1))
+        rnd.shuffle(lane_order)
+        for horse, lane in zip(room["result"]["horses"], lane_order):
+            horse["start_lane"] = lane
         room["power_events"] = []
         room["ai_powers"] = {h["name"]: room_power_counts(room) for h in room["result"]["horses"] if h["ai"]}
         room["ai_next_power_frame"], room["ai_power_rotation"] = {}, {}
