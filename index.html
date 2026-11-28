@@ -13,6 +13,9 @@ main{max-width:880px;margin:0 auto;padding:16px}
 body.race-scene{background:#12301f;font:14px/1.4 Arial,sans-serif}
 body.race-scene main{max-width:1200px;padding:10px}
 body.race-scene .vctl,body.race-scene .vctl .mut{color:#eee}
+body.stableking-view main{max-width:none;width:100%;padding:8px}
+body.stableking-view.race-scene main{max-width:none;width:100%;padding:6px}
+body.stableking-view #view{width:100%;}
 h1{margin:6px 0 2px;font-size:26px} h2{font-size:19px;margin:0 0 8px}
 .sub{color:var(--mut);margin:0 0 14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
@@ -130,11 +133,13 @@ function setAi(){act("/api/settings",{distance:S.distance,ai:+$("#ai").value})}
 function setAiPowers(){act("/api/settings",{distance:S.distance,ai:+$("#ai").value,ai_use_powers:$("#aiPowers").checked})}
 function previewPowerEffects(){const n=(S?.players?.length||1)+Number($("#ai")?.value||S?.ai||0);for(const k of ["whip","spur","block"]){const pct=Number($("#pe_"+k)?.value||0),el=$("#pe_"+k+"v");if(el)el.textContent=`${(n*pct/100).toFixed(2)} ranks (${pct}%)`}}
 function setPowerEffects(){const power_effect_pct={};for(const k of ["whip","spur","block"])power_effect_pct[k]=+$("#pe_"+k).value;act("/api/settings",{distance:S.distance,ai:+$("#ai").value,power_effect_pct})}
+function setPowerCounts(){const power_counts={};for(const k of ["whip","spur","block"]){const v=Number($("#pc_"+k).value);if(!Number.isInteger(v)||v<0||v>24){err="Power counts must be whole numbers from 0 to 24.";draw();return}power_counts[k]=v}act("/api/settings",{distance:S.distance,ai:+$("#ai").value,power_counts})}
+function resetPowerCounts(){for(const k of ["whip","spur","block"]){const el=$("#pc_"+k);if(el)el.value=S.default_power_limits[k]}setPowerCounts()}
 function setHorseMode(){if(!S.roster_available)return;horseSearchLoaded=false;horseQueryValue="";act("/api/settings",{distance:S.distance,ai:S.ai,horse_mode:$("#horseMode").value})}
 async function searchHorseList(q){if(!session)return;horseQueryValue=q||"";try{const u="/api/horse-search?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token)+"&q="+encodeURIComponent(horseQueryValue);horseMatches=(await call(u)).horses;horseSearchLoaded=true;const sel=$("#horseChoice");if(sel){const keep=sel.value;sel.innerHTML='<option value="">Choose a horse…</option>'+horseMatches.map(h=>`<option value="${h.id}" ${h.taken||!h.usable?'disabled':''}>${esc(h.name)}${h.stable?' · '+esc(h.stable):''}${h.quality==='estimate'?' · estimate':''}${!h.usable?' · no training saved':''}${h.taken?' · taken':''}</option>`).join("");if(keep)sel.value=keep}}catch(e){err=e.message;const el=$("#optErr");if(el)el.textContent=err}}
 function queueHorseSearch(q){horseQueryValue=q||"";clearTimeout(horseSearchTimer);horseSearchTimer=setTimeout(()=>searchHorseList(q),180)}
-function chooseHorse(){const id=$("#horseChoice").value;if(id==="")return;act("/api/player-options",{horse_id:+id,choose_jockey:$("#jockeyCheck")?.checked||false,jockey_id:+($("#jockeyChoice")?.value||0)})}
-function saveJockey(){act("/api/player-options",{choose_jockey:$("#jockeyCheck").checked,jockey_id:+($("#jockeyChoice")?.value||0)})}
+function chooseHorse(){const id=$("#horseChoice").value;if(id==="")return;const choose=$("#jockeyCheck")?.checked||false,jid=$("#jockeyChoice")?.value||"";if(choose&&jid===""){const e=$("#optErr");if(e)e.textContent="Choose a jockey from the list first.";return}act("/api/player-options",{horse_id:+id,choose_jockey:choose,jockey_id:choose?+jid:null})}
+function saveJockey(){const choose=$("#jockeyCheck").checked,jid=$("#jockeyChoice")?.value||"";if(choose&&jid===""){const e=$("#optErr");if(e)e.textContent="Choose a jockey from the list first.";return}const e=$("#optErr");if(e)e.textContent="";act("/api/player-options",{choose_jockey:choose,jockey_id:choose?+jid:null})}
 async function loadTrainingChoices(cat){if(!S?.training_library_available)return;trainingCat=cat;trainingLoadedFor=S.distance+"|"+cat;try{const u="/api/training-options?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token)+"&category="+encodeURIComponent(cat);const j=await call(u);trainingCats=j.categories;trainingChoices=j.plans;draw()}catch(e){err=e.message;draw()}}
 function useTrainingChoice(){const i=+$("#trainingChoice").value,x=trainingChoices[i];if(!x)return;fill(x.plan.slice());}
 function curPlan(){return [...document.querySelectorAll(".plan input")].map(i=>parseInt(i.value||"0",10)||0)}
@@ -149,6 +154,9 @@ const FPS=50,BASE=51,RUNON=10,LAYERS=[90,70,90,280,47,31,120],TILE=2518;
 let V=null,vraf=0;
 const lsGet=(k,d)=>{try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||"{}"))}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let LAY=lsGet("frLay",{size:100,gap:null,names:true}),UI=lsGet("frUi",{rk:false,tr:false,z:false});
+let APPEARANCE=localStorage.getItem("frAppearance")==="stableking"?"stableking":"current";
+function applyAppearance(){document.body.classList.toggle("stableking-view",APPEARANCE==="stableking")}
+function setAppearance(value){APPEARANCE=value==="stableking"?"stableking":"current";try{localStorage.setItem("frAppearance",APPEARANCE)}catch(e){}applyAppearance()}
 const autoGap=n=>n<2?40:Math.max(9,Math.min(40,Math.floor(190/(n-1))));
 function lenTxt(L){if(L<.12)return "a nose";if(L<.2)return "a short head";if(L<.4)return "a neck";const q=Math.round(L*4)/4,w=Math.floor(q),fr=["","¼","½","¾"][Math.round((q-w)*4)];return (w||"")+fr+(q>1?" lengths":" length")}
 const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
@@ -246,6 +254,7 @@ function paintTable(){const R=S&&S.result;if(!R||!V||!$("#rtab"))return;const sh
 let pendingView=null;
 function draw(){
   const a=$("#app");
+  applyAppearance();
   if(S&&S.phase==="lobby"&&S.horse_mode==="choose"&&!horseSearchLoaded)searchHorseList(horseQueryValue);
   if(S&&S.phase==="lobby"&&S.horse_mode==="own"&&trainingCat&&trainingLoadedFor!==S.distance+"|"+trainingCat)loadTrainingChoices(trainingCat);
   document.body.classList.toggle("race-scene",!!(S&&S.phase==="done"));
@@ -262,12 +271,16 @@ function draw(){
   if(S.phase==="lobby"){
     h+=`<div class="card"><h2>Race settings</h2><div class="row">
       <label>Distance <select id="dist" onchange="setDistance()" ${S.host?"":"disabled"}>${[...Array(20)].map((_,i)=>`<option value="${i+5}" ${i+5===D?"selected":""}>${i+5} furlongs</option>`).join("")}</select></label>
-      <label>AI horses <select id="ai" onchange="setAi()" ${S.host?"":"disabled"}>${[...Array(S.max_ai+1)].map((_,i)=>`<option ${i===S.ai?"selected":""}>${i}</option>`).join("")}</select></label></div>
+      <label>AI horses <select id="ai" onchange="setAi()" ${S.host?"":"disabled"}>${[...Array(S.max_ai+1)].map((_,i)=>`<option ${i===S.ai?"selected":""}>${i}</option>`).join("")}</select></label>
+      <label>Race appearance (this device) <select onchange="setAppearance(this.value)"><option value="current" ${APPEARANCE==="current"?"selected":""}>Current view</option><option value="stableking" ${APPEARANCE==="stableking"?"selected":""}>Full-width StableKing-style view</option></select></label></div>
       ${S.roster_available?`<label>Horse choice for everyone <select id="horseMode" onchange="setHorseMode()" ${S.host?"":"disabled"}><option value="own" ${S.horse_mode==="own"?"selected":""}>Own named horse + choose training</option><option value="random" ${S.horse_mode==="random"?"selected":""}>Random roster horse (training stays secret)</option><option value="choose" ${S.horse_mode==="choose"?"selected":""}>Each player chooses a roster horse</option></select></label>`:""}
       <label class="ai-power-option"><input id="aiPowers" type="checkbox" ${S.ai_use_powers?"checked":""} ${S.host?`onchange="setAiPowers()"`:"disabled"}> Let AI use Whip, Spur, and Block</label>
-      <p class="mut">${S.host?`You choose the race distance${S.roster_available?", shared horse mode":""}, and AI count. In own-horse mode, each player chooses their own training.`:`The host chooses distance${S.roster_available?", horse mode":""}, and AI count. You choose your own training only in own-horse mode.`}</p>
+      <p class="mut">${S.host?`You choose the race distance${S.roster_available?", shared horse mode":""}, and AI count. In own-horse mode, each player chooses their own training. You can race with AI without waiting for friends.`:`The host chooses distance${S.roster_available?", horse mode":""}, and AI count. You choose your own training only in own-horse mode.`}</p>
       <p class="mut">When enabled, each AI horse gets the same power limits as a player and uses powers when they can help. AI actions are shown on the track.</p>
-      <p class="mut"><b>Power allowance per runner at ${D}f:</b> ${S.power_limits?.whip??"–"} Whips, ${S.power_limits?.spur??"–"} Spurs, ${S.power_limits?.block??"–"} Blocks. Fractional counts round up, with at least 1 of each.</p>
+      <p class="mut"><b>Power allowance per runner at ${D}f:</b> ${S.power_limits?.whip??"–"} Whips, ${S.power_limits?.spur??"–"} Spurs, ${S.power_limits?.block??"–"} Blocks.</p>
+      <h3>Power uses per player and AI</h3><p class="mut">Distance defaults: ${S.default_power_limits?.whip??"–"} Whips, ${S.default_power_limits?.spur??"–"} Spurs, ${S.default_power_limits?.block??"–"} Blocks. Set any count from 0 to 24, or restore the distance defaults. Changes apply to every player and AI horse next race.</p>
+      <div class="row">${[["whip","Whips"],["spur","Spurs"],["block","Blocks"]].map(([k,label])=>`<label>${label} <input id="pc_${k}" type="number" inputmode="numeric" min="0" max="24" step="1" value="${S.power_limits?.[k]??0}" ${S.host?"":"disabled"} style="width:86px"></label>`).join("")}</div>
+      ${S.host?`<div class="row"><button class="sec" onclick="setPowerCounts()">Save power counts</button><button class="sec" onclick="resetPowerCounts()">Use distance defaults</button></div>`:""}
       <h3>Power strength · ${S.field_size} horses</h3><p class="mut">Strength is measured in rank places and scales with the field. Defaults: Spur improves by half the field; Whip improves by half of Spur; Block worsens the horse ahead by the same amount as Whip. You can adjust each percentage.</p>
       ${[["whip","Whip",25],["spur","Spur",50],["block","Block",25]].map(([k,label,def])=>`<label class="effectrow">${label} <input id="pe_${k}" type="range" min="0" max="100" step="5" value="${S.power_effect_pct?.[k]??def}" ${S.host?`oninput="previewPowerEffects()" onchange="setPowerEffects()"`:"disabled"}><b id="pe_${k}v">${(S.power_effect_ranks?.[k]??S.field_size*def/100).toFixed(2)} ranks (${S.power_effect_pct?.[k]??def}%)</b></label>`).join("")}</div>`;
     h+=`<div class="card"><h2>Your horse and jockey</h2>

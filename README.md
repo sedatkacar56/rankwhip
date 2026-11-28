@@ -6,8 +6,9 @@ Multiplayer training race with Whip, Spur, and Block. The host can use the defau
 2. Friends open the same link, write a name and enter the code (**Join room**).
 3. Host picks the distance (5-24 furlongs), horse mode, and AI count.
 4. In default mode, each player selects a training set or writes a secret plan: exactly `distance` whole numbers that add up to 100. In random/chosen horse mode, the horse's saved training is automatic and secret even from its rider.
-5. Host presses **Start the race**. The race is shown furlong by furlong; plans are revealed.
-6. Host presses **Next round** for new trainings (same people, new distance if wanted).
+5. Host can adjust Whip, Spur, and Block use counts for everyone (0-24 each) or restore the distance defaults. AI gets the same count settings.
+6. Host presses **Start the race**. The race is shown furlong by furlong; plans are revealed according to the room mode.
+7. Host presses **Next round** for new trainings (same people, new distance if wanted).
 
 ## Race rule
 Per furlong: higher number = better (rank 0), next = 1 point, ... Ties are random (equal speeds, no jockeys, no ground). Lowest total rank points wins; a tie for the win is decided at random and shown.
