@@ -1,11 +1,20 @@
 # Family Race - handoff for another AI (written 2026-11-26 by the Trainer AI)
 
+## 2026-11-27 local features
+- The latest local changes add host-wide horse mode: own named horse/manual plan, random roster horse with hidden plan, or a horse each player selects from a name/stable search.
+- Per-player jockey: choose from the local jockey list or leave unchecked for random. Chosen jockeys use saved 24f speed ratings where available (49 jockeys) or opponent race-derived speed estimates (66); those estimates are labeled in the list.
+- Own-horse manual plan can be filled from distance-specific Champion/Classic, BDT, Bronze/Silver, Top, or Default plans; the player may edit before locking.
+- Roster selection/assignment and readiness are validated server-side; no duplicate horse among human riders. The selected horse's plan is never returned to clients, even to that rider after the race.
+- Local data files: `horse_catalog.json` (all observed horse names, stable, training at 5-24f, ability where available), `training_library.json`, and `jockey_catalog.json`. They are `.gitignore`d because they contain private StableKing data. Do not push/deploy without the owner explicitly approving.
+- 3,547 horses are in the local catalog; 3,521 have a training source and can be selected. The remaining 26 have a horse profile but no observed training, so search shows them disabled. Opponent plans are Clever estimates; owner-saved plans are marked saved; distance conversions are marked estimate.
+- Host sets the distance; players choose training individually only in own-horse mode. Jockey choice is per-player. Random assignments are unique and redraw on Race Again.
+
 Read this first, then README.md. Owner writes short broken English: answer short and plain, lead with the answer, say what is a guess, tables are fine.
 
 ## What it is
 Multiplayer web game, a copy of the owner's "Training Race" tool for the family. Everyone writes a secret training (exactly `distance` whole numbers adding up to 100), the host starts one race, everybody watches the same race.
-- Live: https://family-horse.onrender.com (Render free plan, auto-deploys from GitHub `main`)
-- Repo: sedatkacar56/family_horse (it was public; owner asked about making it private - Render then needs the Render GitHub app access to the repo)
+- Live: https://rankwhip.onrender.com (confirmed by owner on 27 Nov; Render service auto-deploys from GitHub `main`)
+- Repo: sedatkacar56/rankwhip. The current local roster/training additions have not been pushed or deployed.
 - Local: `python3 server.py` (PORT env var, default 8000). No libraries. Python 3.9+. Never kill other processes on the owner's Mac (other agents use local ports): use a random free port and kill only your own server.
 - Push: `git push origin main` works from the owner's Mac (credentials are already stored). Commit with `-c user.name=... -c user.email=...` as before. Render deploys 2-3 minutes after a push.
 

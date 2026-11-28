@@ -98,7 +98,7 @@ th.cur{background:#ffe9a8}
 <body>
 <main>
 <h1>🏇 Family Race</h1>
-<p class="sub">Everyone writes a secret training (numbers add up to 100). The higher number wins each furlong. Lowest rank points win the race.</p>
+<p class="sub">Race with a named horse and your own training, or let the host set a shared horse mode. Lowest rank points win.</p>
 <div id="app"></div>
 <p class="mut">How a race works: in every furlong the horse with the higher number is first (0 points), the next gets 1 point, and so on. Ties are decided at random. After all furlongs the horse with the fewest points wins.</p>
 </main>
@@ -106,6 +106,7 @@ th.cur{background:#ffe9a8}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=null,session=null,err="",planDraft=null,draftKey="",poll=0;
+let horseMatches=[],horseSearchLoaded=false,horseSearchTimer=0,horseQueryValue="",trainingCats=["Champion / Classic","BDT beater","Bronze / Silver · Bronze","Bronze / Silver · Silver","Top trainings","Default plans"],trainingChoices=[],trainingCat="",trainingLoadedFor="";
 try{session=JSON.parse(sessionStorage.getItem("fr")||"null")}catch(e){}
 function save(){try{sessionStorage.setItem("fr",JSON.stringify(session))}catch(e){}}
 async function call(path,body){
@@ -114,8 +115,8 @@ async function call(path,body){
     const j=await r.json();if(!r.ok)throw new Error(j.error||"Error");return j;
   }catch(e){throw e}
 }
-async function create(){const n=$("#nm").value,hh=$("#hn").value;try{const j=await call("/api/create",{name:n,horse:hh});session={code:j.code,token:j.token};save();err="";tick()}catch(e){err=e.message;draw()}}
-async function join(){const n=$("#nm").value,hh=$("#hn").value,c=$("#cd").value.trim().toUpperCase();try{const j=await call("/api/join",{code:c,name:n,horse:hh});session={code:j.code,token:j.token};save();err="";tick()}catch(e){err=e.message;draw()}}
+async function create(){const n=$("#nm").value,hh=$("#hn").value;try{const j=await call("/api/create",{name:n,horse:hh});session={code:j.code,token:j.token};horseSearchLoaded=false;horseMatches=[];horseQueryValue="";save();err="";tick()}catch(e){err=e.message;draw()}}
+async function join(){const n=$("#nm").value,hh=$("#hn").value,c=$("#cd").value.trim().toUpperCase();try{const j=await call("/api/join",{code:c,name:n,horse:hh});session={code:j.code,token:j.token};horseSearchLoaded=false;horseMatches=[];horseQueryValue="";save();err="";tick()}catch(e){err=e.message;draw()}}
 function leave(){if(session)call("/api/leave",session).catch(()=>{});session=null;S=null;save();draw()}
 async function tick(){
   if(!session){draw();return}
@@ -124,11 +125,18 @@ async function tick(){
   draw();
 }
 async function act(path,extra){try{S=await call(path,Object.assign({},session,extra||{}));err=""}catch(e){err=e.message}draw()}
-function setDistance(){act("/api/settings",{distance:+$("#dist").value,ai:S.ai})}
+function setDistance(){horseSearchLoaded=false;act("/api/settings",{distance:+$("#dist").value,ai:S.ai})}
 function setAi(){act("/api/settings",{distance:S.distance,ai:+$("#ai").value})}
 function setAiPowers(){act("/api/settings",{distance:S.distance,ai:+$("#ai").value,ai_use_powers:$("#aiPowers").checked})}
 function previewPowerEffects(){const n=(S?.players?.length||1)+Number($("#ai")?.value||S?.ai||0);for(const k of ["whip","spur","block"]){const pct=Number($("#pe_"+k)?.value||0),el=$("#pe_"+k+"v");if(el)el.textContent=`${(n*pct/100).toFixed(2)} ranks (${pct}%)`}}
 function setPowerEffects(){const power_effect_pct={};for(const k of ["whip","spur","block"])power_effect_pct[k]=+$("#pe_"+k).value;act("/api/settings",{distance:S.distance,ai:+$("#ai").value,power_effect_pct})}
+function setHorseMode(){horseSearchLoaded=false;horseQueryValue="";act("/api/settings",{distance:S.distance,ai:S.ai,horse_mode:$("#horseMode").value})}
+async function searchHorseList(q){if(!session)return;horseQueryValue=q||"";try{const u="/api/horse-search?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token)+"&q="+encodeURIComponent(horseQueryValue);horseMatches=(await call(u)).horses;horseSearchLoaded=true;const sel=$("#horseChoice");if(sel){const keep=sel.value;sel.innerHTML='<option value="">Choose a horse…</option>'+horseMatches.map(h=>`<option value="${h.id}" ${h.taken||!h.usable?'disabled':''}>${esc(h.name)}${h.stable?' · '+esc(h.stable):''}${h.quality==='estimate'?' · estimate':''}${!h.usable?' · no training saved':''}${h.taken?' · taken':''}</option>`).join("");if(keep)sel.value=keep}}catch(e){err=e.message;const el=$("#optErr");if(el)el.textContent=err}}
+function queueHorseSearch(q){horseQueryValue=q||"";clearTimeout(horseSearchTimer);horseSearchTimer=setTimeout(()=>searchHorseList(q),180)}
+function chooseHorse(){const id=$("#horseChoice").value;if(id==="")return;act("/api/player-options",{horse_id:+id,choose_jockey:$("#jockeyCheck")?.checked||false,jockey_id:+($("#jockeyChoice")?.value||0)})}
+function saveJockey(){act("/api/player-options",{choose_jockey:$("#jockeyCheck").checked,jockey_id:+($("#jockeyChoice")?.value||0)})}
+async function loadTrainingChoices(cat){trainingCat=cat;trainingLoadedFor=S.distance+"|"+cat;try{const u="/api/training-options?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token)+"&category="+encodeURIComponent(cat);const j=await call(u);trainingCats=j.categories;trainingChoices=j.plans;draw()}catch(e){err=e.message;draw()}}
+function useTrainingChoice(){const i=+$("#trainingChoice").value,x=trainingChoices[i];if(!x)return;fill(x.plan.slice());}
 function curPlan(){return [...document.querySelectorAll(".plan input")].map(i=>parseInt(i.value||"0",10)||0)}
 function updTot(){const p=curPlan();planDraft=p;const t=p.reduce((a,b)=>a+b,0),el=$("#tot");if(!el)return;el.textContent=t+" / 100";el.className="tot "+(t===100?"good":"bad");$("#sub").disabled=!(t===100&&p.every(x=>x>=0))}
 function randPlan(){const D=S.distance,w=[...Array(D)].map(()=>Math.random()+.2),s=w.reduce((a,b)=>a+b,0),q=w.map(x=>x*100/s),r=q.map(Math.floor);let rem=100-r.reduce((a,b)=>a+b,0);q.map((x,i)=>[x-Math.floor(x),i]).sort((a,b)=>b[0]-a[0]).slice(0,rem).forEach(([_,i])=>r[i]++);fill(r)}
@@ -238,6 +246,8 @@ function paintTable(){const R=S&&S.result;if(!R||!V||!$("#rtab"))return;const sh
 let pendingView=null;
 function draw(){
   const a=$("#app");
+  if(S&&S.phase==="lobby"&&S.horse_mode==="choose"&&!horseSearchLoaded)searchHorseList(horseQueryValue);
+  if(S&&S.phase==="lobby"&&S.horse_mode==="own"&&trainingCat&&trainingLoadedFor!==S.distance+"|"+trainingCat)loadTrainingChoices(trainingCat);
   document.body.classList.toggle("race-scene",!!(S&&S.phase==="done"));
   if(S&&S.phase==="done"&&session&&V&&V.key===S.code+"|"+S.round&&$("#view"))return;   /* never rebuild the track while the race is running */
   if(!session||!S){
@@ -253,25 +263,35 @@ function draw(){
     h+=`<div class="card"><h2>Race settings</h2><div class="row">
       <label>Distance <select id="dist" onchange="setDistance()" ${S.host?"":"disabled"}>${[...Array(20)].map((_,i)=>`<option value="${i+5}" ${i+5===D?"selected":""}>${i+5} furlongs</option>`).join("")}</select></label>
       <label>AI horses <select id="ai" onchange="setAi()" ${S.host?"":"disabled"}>${[...Array(S.max_ai+1)].map((_,i)=>`<option ${i===S.ai?"selected":""}>${i}</option>`).join("")}</select></label></div>
+      <label>Horse choice for everyone <select id="horseMode" onchange="setHorseMode()" ${S.host?"":"disabled"}><option value="own" ${S.horse_mode==="own"?"selected":""}>Own named horse + choose training</option><option value="random" ${S.horse_mode==="random"?"selected":""}>Random StableKing horse (training stays secret)</option><option value="choose" ${S.horse_mode==="choose"?"selected":""}>Each player chooses a StableKing horse</option></select></label>
       <label class="ai-power-option"><input id="aiPowers" type="checkbox" ${S.ai_use_powers?"checked":""} ${S.host?`onchange="setAiPowers()"`:"disabled"}> Let AI use Whip, Spur, and Block</label>
-      <p class="mut">${S.host?"You choose the distance and the AI horses. Changing the distance clears everybody's plan.":"The host chooses the distance and the AI horses."}</p>
+      <p class="mut">${S.host?"You choose the race distance, horse mode, and AI count. In own-horse mode, each player chooses their own training.":"The host chooses distance, horse mode, and AI count. You choose your own training only in own-horse mode."}</p>
       <p class="mut">When enabled, each AI horse gets the same power limits as a player and uses powers when they can help. AI actions are shown on the track.</p>
       <p class="mut"><b>Power allowance per runner at ${D}f:</b> ${S.power_limits?.whip??"–"} Whips, ${S.power_limits?.spur??"–"} Spurs, ${S.power_limits?.block??"–"} Blocks. Fractional counts round up, with at least 1 of each.</p>
       <h3>Power strength · ${S.field_size} horses</h3><p class="mut">Strength is measured in rank places and scales with the field. Defaults: Spur improves by half the field; Whip improves by half of Spur; Block worsens the horse ahead by the same amount as Whip. You can adjust each percentage.</p>
       ${[["whip","Whip",25],["spur","Spur",50],["block","Block",25]].map(([k,label,def])=>`<label class="effectrow">${label} <input id="pe_${k}" type="range" min="0" max="100" step="5" value="${S.power_effect_pct?.[k]??def}" ${S.host?`oninput="previewPowerEffects()" onchange="setPowerEffects()"`:"disabled"}><b id="pe_${k}v">${(S.power_effect_ranks?.[k]??S.field_size*def/100).toFixed(2)} ranks (${S.power_effect_pct?.[k]??def}%)</b></label>`).join("")}</div>`;
+    h+=`<div class="card"><h2>Your horse and jockey</h2>
+      ${S.horse_mode==="choose"?`<label>Search horse or stable <input id="horseQuery" value="${esc(horseQueryValue)}" placeholder="Type a name or stable" oninput="queueHorseSearch(this.value)" onfocus="searchHorseList(this.value)"></label><div class="row"><select id="horseChoice" onchange="chooseHorse()"><option value="">Choose a horse…</option>${horseMatches.map(x=>`<option value="${x.id}" ${x.taken||!x.usable?'disabled':''} ${String(x.id)===String(S.your_horse_id)?'selected':''}>${esc(x.name)}${x.stable?' · '+esc(x.stable):''}${x.quality==='estimate'?' · estimate':''}${!x.usable?' · no training saved':''}${x.taken?' · taken':''}</option>`).join("")}</select></div><p class="mut">Every player chooses one horse. A horse can only be ridden by one player. Estimated plans are marked; horses with no saved training are listed but unavailable.</p>`:S.horse_mode==="random"?`<p>Your random horse: <b>${esc(S.your_horse?.name||"Assigning…")}</b>${S.your_horse?.stable?' · '+esc(S.your_horse.stable):''}</p><p class="mut">The host assigns one unique horse to each player. Its training stays hidden from everyone, including its rider.</p>`:`<p>Your named horse stays the same. Pick a plan for the host’s race distance.</p>`}
+      <label class="ai-power-option"><input id="jockeyCheck" type="checkbox" ${S.your_jockey_choice?"checked":""} onchange="saveJockey()"> Choose my jockey</label>
+      <select id="jockeyChoice" ${S.your_jockey_choice?"":"disabled"} onchange="saveJockey()"><option value="">Choose a jockey…</option>${(S.jockey_names||[]).map((j,i)=>`<option value="${i}" ${j.name===S.your_jockey_choice?"selected":""}>${esc(j.name)}${j.quality==="estimate"?" · estimate":""}</option>`).join("")}</select>
+      <span class="mut">${S.your_jockey_choice?"Selected jockey: "+esc(S.your_jockey_choice):"Leave unchecked for a random jockey."}</span><div class="err" id="optErr"></div></div>`;
     if(S.ai_field&&S.ai_field.length)h+=`<div class="card"><h2>🤖 AI opponents in this race</h2><div class="scroll"><table><tr><th>Horse</th>${[...Array(D)].map((_,i)=>`<th>${i+1}</th>`).join("")}</tr>${S.ai_field.map(z=>`<tr><td class="n">${esc(z.name)}${z.stable?`<br><small class="mut">${esc(z.stable)} · real, estimated</small>`:`<br><small class="mut">made-up plan</small>`}</td>${z.plan.map(v=>`<td>${v||"·"}</td>`).join("")}</tr>`).join("")}</table></div><p class="mut">These AI trainings are open for everybody. Adjust your own training to beat them. Other players' trainings stay secret.</p></div>`;
     if(S.last&&S.last.horses&&S.last.horses.length)h+=`<div class="card"><h2>Previous race (${S.last.distance}f)</h2><div class="scroll"><table><tr><th>#</th><th>Horse</th><th>Points</th><th>Training</th></tr>${S.last.horses.map(z=>`<tr class="${z.you?"me":""}"><td>${z.position}</td><td class="n">${esc(z.name)}${z.ai?" 🤖":""}${z.stable?`<br><small class="mut">${esc(z.stable)}</small>`:""}${z.you?" <b>(you)</b>":""}</td><td>${z.total}</td><td style="font-size:12px">${z.plan?z.plan.join(", "):"secret"}</td></tr>`).join("")}</table></div><p class="mut">Your training from last race is filled in below${S.your_last&&S.your_last.length===D?"":" (only when the distance is the same)"} - change it if you like. ${S.host?"New AI opponents are drawn at the start; change the number of AI horses or the distance above.":"The host can change the AI horses and the distance."}</p></div>`;
     const key=S.code+"|"+S.round+"|"+D;if(draftKey!==key){draftKey=key;planDraft=S.your_plan?S.your_plan.slice():(S.your_last&&S.your_last.length===D?S.your_last.slice():null)}
     const vals=planDraft&&planDraft.length===D?planDraft:(S.your_plan||Array(D).fill(0));
     const YH=S.your_horse,eff=YH?YH.speeds.map((v,i)=>v+YH.jspeeds[i]):[],mx=Math.max(1,...eff),mn=Math.min(...eff,mx);
-    if(YH)h+=`<div class="card"><h2><span class="dot" style="background:${YH.color}"></span>${esc(YH.name)} <small class="mut">· ${esc(YH.style)} · jockey ${esc(YH.jockey)}</small></h2>
-      <div class="sp">${eff.map((v,i)=>`<i title="furlong ${i+1}: horse ${YH.speeds[i]} + jockey ${YH.jspeeds[i]} = ${v}" style="height:${Math.round(20+80*(v-mn)/Math.max(1,mx-mn))}%"></i>`).join("")}</div>
-      <p class="mut">Speed per furlong (horse + jockey). More training always wins a furlong. Speed only decides when two horses have the <b>same</b> training on a furlong. Put your points where your horse is slow.</p></div>`;
-    h+=`<div class="card"><h2>Your secret training (${D} furlongs)</h2><div class="plan">${vals.map((v,i)=>`<div><label>${i+1}</label><input type="number" inputmode="numeric" min="0" max="100" value="${v}" oninput="updTot()"><span class="sps">${eff[i]!==undefined?"⚡"+eff[i]:""}</span></div>`).join("")}</div>
-      <div class="row" style="margin-top:10px"><span id="tot" class="tot">0 / 100</span>
-      <button id="sub" onclick="submitPlan()">${S.your_plan?"Update my training":"Lock in my training"}</button>
-      <button class="sec" onclick="randPlan()">Random</button><button class="sec" onclick="flatPlan()">Even</button><button class="sec" onclick="clearPlan()">Clear</button></div>
-      <p class="mut">${S.your_plan?"✓ Locked in. You can change it until the host starts. Nobody else can see it.":"Put points on each furlong: the numbers must add up to exactly 100."}</p></div>`;
+    if(S.horse_mode==="own"){
+      if(YH)h+=`<div class="card"><h2><span class="dot" style="background:${YH.color}"></span>${esc(YH.name)} <small class="mut">· ${esc(YH.style)} · jockey ${esc(YH.jockey)}</small></h2>
+        <div class="sp">${eff.map((v,i)=>`<i title="furlong ${i+1}: horse ${YH.speeds[i]} + jockey ${YH.jspeeds[i]} = ${v}" style="height:${Math.round(20+80*(v-mn)/Math.max(1,mx-mn))}%"></i>`).join("")}</div>
+        <p class="mut">Speed per furlong (horse + jockey). Speed only decides when two horses have the same training.</p></div>`;
+      h+=`<div class="card"><h2>Choose a training set for ${D} furlongs</h2><div class="row"><label>Training type <select id="trainingType" onchange="loadTrainingChoices(this.value)"><option value="">Write my own</option>${trainingCats.map(x=>`<option value="${esc(x)}" ${trainingCat===x?"selected":""}>${esc(x)}</option>`).join("")}</select></label>
+        ${trainingCat?`<label>Training plan <select id="trainingChoice" onchange="useTrainingChoice()"><option value="">Choose a ${D}f plan…</option>${trainingChoices.map((x,i)=>`<option value="${i}">${esc(x.name)}${x.quality==="estimate"?" · estimate":""}</option>`).join("")}</select></label>`:""}</div><p class="mut">A selected plan fills the boxes below; you can edit it before locking in.</p></div>
+      <div class="card"><h2>Your secret training (${D} furlongs)</h2><div class="plan">${vals.map((v,i)=>`<div><label>${i+1}</label><input type="number" inputmode="numeric" min="0" max="100" value="${v}" oninput="updTot()"><span class="sps">${eff[i]!==undefined?"⚡"+eff[i]:""}</span></div>`).join("")}</div>
+        <div class="row" style="margin-top:10px"><span id="tot" class="tot">0 / 100</span>
+        <button id="sub" onclick="submitPlan()">${S.your_plan?"Update my training":"Lock in my training"}</button>
+        <button class="sec" onclick="randPlan()">Random</button><button class="sec" onclick="flatPlan()">Even</button><button class="sec" onclick="clearPlan()">Clear</button></div>
+        <p class="mut">${S.your_plan?"✓ Locked in. You can change it until the host starts. Nobody else can see it.":"Put points on each furlong: the numbers must add up to exactly 100."}</p></div>`;
+    }else h+=`<div class="card"><h2>Your assigned horse: ${esc(YH?.name||"Choose a horse above")}</h2><p class="mut">The host’s distance selects this horse’s training automatically. The training plan stays secret from you and all other players. Only Whip, Spur, and Block are yours to control.</p></div>`;
     if(S.host){const wait=S.players.filter(p=>!p.ready).map(p=>p.name);
       h+=`<div class="card"><button onclick="act('/api/start')" ${wait.length||S.players.length+S.ai<2?"disabled":""}>🏁 Start the race</button>
       <span class="mut"> ${wait.length?"Waiting for: "+esc(wait.join(", ")):(S.players.length+S.ai<2?"Add an AI horse or wait for a friend.":"Everybody is ready.")}</span></div>`}
@@ -279,7 +299,7 @@ function draw(){
   }else{
     const R=S.result,key=S.code+"|"+S.round;
     h+=`<div class="card"><div id="rhead"></div>${viewHtml(R)}<div id="rsum"></div><div class="scroll" id="rtab"></div>
-      <p class="mut">Your own row: top number = your training, small number = rank points for that furlong (0 = won the furlong, green). Other players: only the rank points (secret). AI horses: their real training from our data is shown (a Clever estimate of a real race plan). ⚡ = same training as another horse, so horse + jockey speed decided. 🎲 = same training and same speed, so random. On the track: the winner of each furlong gets 0 points and runs fastest.</p></div>
+      <p class="mut">Small numbers are rank points for each furlong (0 = won it, green). Manual trainings and AI trainings are shown as allowed by the room rules. Random and chosen horse plans stay secret, including from the rider. ⚡ = equal training decided by horse + jockey speed; 🎲 = equal training and speed decided at random.</p></div>
       <div class="card" id="rnext" style="display:none">${S.host?`<button onclick="act('/api/next')">🔁 Race again (same room)</button>`:`<span class="mut">The host can start another race in this room.</span>`}</div>`;
     pendingView=[R,key];
   }
@@ -293,6 +313,7 @@ async function tickQuiet(){
   try{const n=await call("/api/state?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token));
     const ae=document.activeElement,old=S;
     const typing=ae&&ae.tagName==="INPUT"&&old&&old.phase==="lobby"&&n.phase==="lobby"&&old.round===n.round&&old.distance===n.distance;
+    if(!old||old.round!==n.round||old.distance!==n.distance||old.horse_mode!==n.horse_mode){horseSearchLoaded=false;horseMatches=[]}
     S=n;err="";if(V&&n.rc&&n.phase==="done"){applyRc(n.rc);syncRaceState(n)}
     if(typing)return; /* never redraw while someone types a number */
     if(!old||JSON.stringify(old)!==JSON.stringify(n))draw();

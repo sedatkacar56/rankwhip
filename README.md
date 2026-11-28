@@ -1,11 +1,11 @@
 # Family Race (multiplayer Training Race)
-Same race rule as the Training Race tool, but only people (and optional AI horses). No StableKing, no real horses.
+Multiplayer training race with Whip, Spur, and Block. The host can use the default named-horse/manual-training mode, assign random roster horses, or let each player choose a roster horse.
 
 ## How a game goes
 1. One person opens the link, writes a name, presses **Create a new room** and gets a 4-letter code.
 2. Friends open the same link, write a name and enter the code (**Join room**).
-3. Host picks the distance (5-24 furlongs) and 0-8 AI horses.
-4. Everyone writes a secret training: exactly `distance` whole numbers that add up to 100, then presses **Lock in**. Nobody sees other plans until the race.
+3. Host picks the distance (5-24 furlongs), horse mode, and AI count.
+4. In default mode, each player selects a training set or writes a secret plan: exactly `distance` whole numbers that add up to 100. In random/chosen horse mode, the horse's saved training is automatic and secret even from its rider.
 5. Host presses **Start the race**. The race is shown furlong by furlong; plans are revealed.
 6. Host presses **Next round** for new trainings (same people, new distance if wanted).
 
@@ -18,7 +18,9 @@ AI horses use random plans in several styles (flat, levels, spikes, equal share,
 Open http://localhost:8000 . Phones on the same wifi: http://<your-mac-ip>:8000 . No libraries needed (Python 3.9+).
 
 ## Deploy on Render (free)
-1. Put this folder in a GitHub repository (private is fine).
+The local `horse_catalog.json`, `training_library.json`, and `jockey_catalog.json` contain real horse/stable names and private training material. They are excluded from Git. Do not publish these files or deploy this version until the owner explicitly approves; a deploy without them will not offer roster horses or training sets.
+
+1. Put this folder in a GitHub repository (private is fine) only after the owner approves the data release.
 2. Render dashboard -> New -> Web Service -> pick the repo. Render reads `render.yaml` (runtime Python, start command `python3 server.py`, health check `/health`).
 3. When it is live, share the https link with the family.
 Notes: rooms live in memory only. The free plan sleeps after ~15 minutes without visitors and a restart deletes rooms (the first visit takes ~1 minute to wake up). Rooms close after 6 hours. Max 12 players and 300 rooms.
@@ -26,4 +28,5 @@ Notes: rooms live in memory only. The free plan sleeps after ~15 minutes without
 ## Files
 - `server.py` race logic, rooms, API (no outside libraries)
 - `index.html` the whole page
+- `horse_catalog.json`, `training_library.json`, `jockey_catalog.json` local-only roster, training, and jockey lists (ignored by Git)
 - `render.yaml`, `.gitignore`, this README

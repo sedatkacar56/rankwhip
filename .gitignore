@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+# Private StableKing names and training data: local-only unless owner approves publishing.
+horse_catalog.json
+training_library.json
+jockey_catalog.json
