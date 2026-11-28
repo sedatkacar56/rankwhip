@@ -169,6 +169,10 @@ def make_roster_horse(horse_id, rnd, color, jockey_name=None, distance=12):
 
 
 def player_ready(room, player):
+    if room.get("solo_mode"):
+        plans = player.get("solo_plans", [])
+        return bool(player.get("solo_horses") and len(plans) == len(player["solo_horses"])
+                    and all(valid_plan(plan, room["distance"]) for plan in plans))
     return bool(player.get("horse") and (room.get("horse_mode", "own") != "own" or player.get("plan") is not None))
 
 
@@ -389,7 +393,7 @@ def advance_ai_powers(room, frame):
             apply_power_events(room)
             positions = None
         next_frame = next_frames.setdefault(name, RACE_FPS + random.randint(0, max(0, interval - 1)))
-        while next_frame <= frame and next_frame + RACE_FPS <= finish:
+        while next_frame <= frame and next_frame < finish:
             next_frames[name] = next_frame + interval
             base_ranks = horse.get("base_ranks", horse["ranks"])
             furlong = min(distance - 1, int(next_frame // RACE_FPS))
@@ -415,7 +419,7 @@ def advance_ai_powers(room, frame):
                 choices = ["whip", "spur", "block"]
                 choices = choices[rotation % len(choices):] + choices[:rotation % len(choices)]
                 for kind in choices:
-                    if inventory.get(kind, 0) <= 0 or next_frame + RACE_FPS > finish:
+                    if inventory.get(kind, 0) <= 0 or next_frame >= finish:
                         continue
                     target = name
                     if kind in ("whip", "spur"):
@@ -434,7 +438,7 @@ def advance_ai_powers(room, frame):
                         if target is None:
                             continue
                     room.setdefault("power_events", []).append(dict(power=kind, horse=target, by=name, ai=True,
-                        shift=shift, start_frame=next_frame, end_frame=next_frame + RACE_FPS))
+                        shift=shift, start_frame=next_frame, end_frame=min(next_frame + RACE_FPS, finish)))
                     inventory[kind] -= 1
                     rotations[name] = rotation + 1
                     apply_power_events(room)
@@ -464,24 +468,35 @@ def clean_name(s):
 
 def room_state(room, token):
     me = next((p for p in room["players"] if p["token"] == token), None)
+    solo_horses = me.get("solo_horses", []) if me and room.get("solo_mode") else []
+    field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
     st = dict(code=room["code"], phase=room["phase"], distance=room["distance"], ai=room["ai"], round=room["round"],
+              solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
+              change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               host=bool(me and me["token"] == room["host"]), you=me["name"] if me else None,
-              players=[dict(name=p["name"], horse=p["horse"]["name"] if p.get("horse") else "Choose a horse", color=p["horse"]["color"] if p.get("horse") else HORSE_COLORS[0], ready=player_ready(room,p), host=p["token"] == room["host"]) for p in room["players"]],
+              players=[dict(name=p["name"], horse=(" / ".join(h["name"] for h in p.get("solo_horses", [])) if room.get("solo_mode") else p["horse"]["name"] if p.get("horse") else "Choose a horse"), color=(p.get("solo_horses", [{}])[0].get("color", HORSE_COLORS[0]) if room.get("solo_mode") else p["horse"]["color"] if p.get("horse") else HORSE_COLORS[0]), ready=player_ready(room,p), host=p["token"] == room["host"]) for p in room["players"]],
               horse_mode=room.get("horse_mode", "own"), roster_available=bool(HORSE_CATALOG), training_library_available=bool(TRAINING_LIBRARY), jockey_names=[dict(name=j["name"], stable=j.get("stable", ""), group=j.get("group", ""), quality=j.get("quality", "estimate")) for j in JOCKEY_CATALOG],
               hide_ai_training=bool(room.get("hide_ai_training", True)),
               your_horse_id=me["horse"].get("roster_id") if me and me.get("horse") else None,
               your_jockey_choice=me.get("jockey_choice") if me else None,
               your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, your_powers={**room_power_counts(room), **(me.get("powers", {}) if me else {})},
-              power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), power_counts_custom=bool(room.get("power_counts_custom", False)), max_ai=min(MAX_AI, MAX_RUNNERS - len(room["players"])),
+              power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), power_counts_custom=bool(room.get("power_counts_custom", False)), max_ai=min(MAX_AI, MAX_RUNNERS - (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"]))),
               ai_use_powers=bool(room.get("ai_use_powers", False)),
               shield_enabled=bool(room.get("shield_enabled", False)), shield_duration=room.get("shield_duration", 1),
               power_effect_pct={k: round(v * 100) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
-              power_effect_ranks={k: round(v * (len(room["players"]) + room["ai"]), 2) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
-              field_size=len(room["players"]) + room["ai"],
+              power_effect_ranks={k: round(v * field_size, 2) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
+              field_size=field_size,
               chat=room.get("chat", [])[-40:],
               pokes=[dict(id=n["id"], from_name=n.get("from_name", "Host"), message=n["message"], at=n["at"]) for n in room.get("pokes", []) if me and n.get("from_token") != token and n.get("to") in (None, token)],
               your_horse=dict(name=me["horse"]["name"], stable=me["horse"].get("stable", ""), color=me["horse"]["color"], style=me["horse"]["style"], speeds=me["horse"]["speeds"][:room["distance"]],
                               jockey=me["horse"]["jockey"]["name"], jspeeds=me["horse"]["jockey"]["speeds"][:room["distance"]]) if me and me.get("horse") else None)
+    if room.get("solo_mode") and me:
+        st["your_horses"] = [dict(name=h["name"], stable=h.get("stable", ""), color=h["color"], style=h["style"],
+                                  jockey=h["jockey"]["name"], speeds=h["speeds"][:room["distance"]],
+                                  jspeeds=h["jockey"]["speeds"][:room["distance"]]) for h in solo_horses]
+        st["your_plans"] = me.get("solo_plans", [])
+        st["solo_won"] = bool(room.get("result") and any(not h["ai"] and h["owner"] == me["name"] and h["position"] == 1 for h in room["result"]["horses"]))
+        st["solo_opponents"] = room.get("solo_opponents", room["ai"])
     if room["phase"] == "lobby":
         ensure_ai(room)
         st["ai_field"] = [dict(name=e["name"], stable=e["stable"], real=e["real"], plan=None if room.get("hide_ai_training", True) else e["plan"], style=e["style"], jockey=e["jockey"]["name"]) for e in room["ai_field"]]
@@ -534,6 +549,8 @@ def draw_ai(room, rnd=None):
     rnd = rnd or random.Random(secrets.randbits(64))
     D = room["distance"]
     used = {p["horse"]["name"].lower() for p in room["players"] if p.get("horse")}
+    used.update(h["name"].lower() for p in room["players"] for h in p.get("solo_horses", []))
+    used.update(str(n).lower() for n in room.get("solo_previous_names", []))
     cand = [r for r in AI_POOL.get(D, []) if r[0].lower() not in used and len(r[2]) == D and sum(r[2]) == 100]
     rnd.shuffle(cand)
     field = []
@@ -543,6 +560,11 @@ def draw_ai(room, rnd=None):
         else:
             free = [x for x in AI_NAMES if x.lower() not in used]
             nm = rnd.choice(free) if free else "AI %d" % (k + 1)
+            suffix = 2
+            base = nm
+            while nm.lower() in used:
+                nm = "%s-%d" % (base, suffix)
+                suffix += 1
             stable, plan, real = "", ai_plan(D, rnd), False
         used.add(nm.lower())
         h = make_horse(nm, rnd, HORSE_COLORS[k % len(HORSE_COLORS)], stable_ai_jockey_name(nm))
@@ -552,9 +574,39 @@ def draw_ai(room, rnd=None):
 
 def ensure_ai(room):
     names = {p["horse"]["name"].lower() for p in room["players"] if p.get("horse")}
+    names.update(h["name"].lower() for p in room["players"] for h in p.get("solo_horses", []))
     f = room.get("ai_field")
     if f is None or room.get("ai_key") != (room["distance"], room["ai"]) or any(e["name"].lower() in names for e in f):
         draw_ai(room)
+
+
+def draw_solo_horses(room, player, rnd=None):
+    """Give the solo player a fresh set of named horses while keeping their plans."""
+    rnd = rnd or random.Random(secrets.randbits(64))
+    D = room["distance"]
+    candidates = [x for x in AI_POOL.get(D, []) if len(x[2]) == D and sum(x[2]) == 100]
+    rnd.shuffle(candidates)
+    count = room.get("solo_horse_count", 2)
+    previous = {str(n).casefold() for n in room.get("solo_previous_names", [])}
+    fresh = [x for x in candidates if x[0].casefold() not in previous]
+    if len(fresh) >= count:
+        candidates = fresh
+    horses = []
+    used = set()
+    for i in range(count):
+        choice = next((x for x in candidates if x[0].lower() not in used), None)
+        if choice:
+            name, stable = choice[0], choice[1]
+            used.add(name.lower())
+        else:
+            name, stable = "Challenge Horse %d-L%d" % (i + 1, room.get("solo_level", 1)), ""
+        horses.append(make_horse(name, rnd, HORSE_COLORS[i % len(HORSE_COLORS)]))
+        horses[-1]["stable"] = stable
+    player["solo_horses"] = horses
+    player["horse"] = horses[0] if horses else None
+    if len(player.get("solo_plans", [])) != count:
+        old = player.get("solo_plans", [])
+        player["solo_plans"] = (old + [None] * count)[:count]
 
 
 class Err(Exception):
@@ -586,9 +638,13 @@ def api(path, d):
         name = clean_name(d.get("name"))
         if not name:
             raise Err("Write your name first.")
-        initial_ai = int(d.get("ai", 2))
-        if not 0 <= initial_ai <= min(MAX_AI, MAX_RUNNERS - 1):
-            raise Err("Choose 0 to 23 AI horses.")
+        solo_mode = bool(d.get("solo_mode", False))
+        solo_count = int(d.get("solo_horses", 2)) if solo_mode else 1
+        if solo_mode and not 1 <= solo_count <= 12:
+            raise Err("Choose 1 to 12 horses for your solo team.")
+        initial_ai = int(d.get("ai", 10 if solo_mode else 2))
+        if (solo_mode and initial_ai < 1) or not 0 <= initial_ai <= min(MAX_AI, MAX_RUNNERS - solo_count):
+            raise Err("The total field must be 1 to 24 horses.")
         purge()
         if len(ROOMS) >= MAX_ROOMS:
             raise Err("Too many rooms right now. Try again later.")
@@ -596,12 +652,25 @@ def api(path, d):
         c = code_new()
         hn = clean_name(d.get("horse")) or (name + "'s horse")
         own = make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[0])
-        ROOMS[c] = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, hide_ai_training=True, shield_enabled=False, shield_duration=1, horse_mode="own", power_count_settings=power_counts(12), power_counts_custom=False, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS), chat=[], pokes=[], next_chat_id=0, next_poke_id=0,
-                        players=[dict(name=name, token=tok, plan=None, powers=power_counts(12), horse=own, own_horse=own, jockey_choice=None, jockey_random=own["jockey"]["name"])])
+        player = dict(name=name, token=tok, plan=None, powers=power_counts(12), horse=own, own_horse=own, jockey_choice=None, jockey_random=own["jockey"]["name"])
+        room = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, hide_ai_training=True,
+                    solo_mode=solo_mode, solo_level=1, solo_horse_count=solo_count, solo_opponents=initial_ai, change_horses_on_replay=True,
+                    shield_enabled=False, shield_duration=1, horse_mode="own", power_count_settings=power_counts(12), power_counts_custom=False, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS), chat=[], pokes=[], next_chat_id=0, next_poke_id=0,
+                    players=[player])
+        ROOMS[c] = room
+        if solo_mode:
+            player["solo_horses"] = [own]
+            player["solo_plans"] = [None] * solo_count
+            draw_solo_horses(room, player)
+            room["hide_ai_training"] = True
+            room["power_count_settings"] = {"whip": 0, "spur": 0, "block": 0, "shield": 0}
+            room["power_counts_custom"] = True
         add_room_message(ROOMS[c], "Room", f"{name} created the room.", "system")
         return dict(code=c, token=tok)
     room = need_room(d)
     if path == "/api/join":
+        if room.get("solo_mode"):
+            raise Err("This is a solo training challenge. Start a multiplayer room to invite players.")
         name = clean_name(d.get("name"))
         if not name:
             raise Err("Write your name first.")
@@ -682,9 +751,11 @@ def api(path, d):
         ai = int(d.get("ai", room["ai"]))
         if not 5 <= D <= 24:
             raise Err("Distance must be 5 to 24 furlongs.")
-        max_ai = min(MAX_AI, MAX_RUNNERS - len(room["players"]))
+        max_ai = min(MAX_AI, MAX_RUNNERS - (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])))
         if not 0 <= ai <= max_ai:
             raise Err("With %d human players, choose 0 to %d AI horses (24 horses maximum)." % (len(room["players"]), max_ai))
+        if room.get("solo_mode") and ai < 1:
+            raise Err("A solo training level needs at least one opponent.")
         mode = d.get("horse_mode", room.get("horse_mode", "own"))
         if mode not in ("own", "random", "choose"):
             raise Err("Choose own, random, or choose horse mode.")
@@ -701,12 +772,19 @@ def api(path, d):
                 raise Err("Shield duration must be from 1 furlong up to the race distance.")
         distance_changed = D != room["distance"]
         room["distance"], room["ai"] = D, ai
+        if room.get("solo_mode"):
+            room["solo_opponents"] = ai
         if distance_changed and shield_duration is None:
             room["shield_duration"] = min(room.get("shield_duration", 1), D)
         if "ai_use_powers" in d:
             room["ai_use_powers"] = bool(d["ai_use_powers"])
-        if "hide_ai_training" in d:
+        if "hide_ai_training" in d and not room.get("solo_mode"):
             room["hide_ai_training"] = bool(d["hide_ai_training"])
+        if "change_horses_on_replay" in d and not room.get("solo_mode"):
+            room["change_horses_on_replay"] = bool(d["change_horses_on_replay"])
+        if room.get("solo_mode"):
+            room["hide_ai_training"] = True
+            room["ai_use_powers"] = False
         if "shield_enabled" in d:
             room["shield_enabled"] = bool(d["shield_enabled"])
             for player in room["players"]:
@@ -736,6 +814,14 @@ def api(path, d):
             if room.get("horse_mode") == "random": assign_random_roster(room)
             elif room.get("horse_mode") == "choose":
                 for p in room["players"]: p["horse"] = None
+            if room.get("solo_mode"):
+                room["power_count_settings"] = {"whip": 0, "spur": 0, "block": 0, "shield": 0}
+                for p in room["players"]:
+                    p["powers"] = dict(room["power_count_settings"])
+                for p in room["players"]:
+                    p["solo_plans"] = [None] * room["solo_horse_count"]
+                    draw_solo_horses(room, p)
+                room["ai_field"] = None
         if updated_power_counts is not None:
             room["power_count_settings"] = updated_power_counts
             room["power_counts_custom"] = not use_default_counts
@@ -774,6 +860,13 @@ def api(path, d):
     if path == "/api/plan":
         if room["phase"] != "lobby":
             raise Err("The race already started.")
+        if room.get("solo_mode"):
+            plans = d.get("plans")
+            if not isinstance(plans, list) or len(plans) != room["solo_horse_count"] or not all(valid_plan(plan, room["distance"]) for plan in plans):
+                raise Err("Enter one training for each of your horses. Each plan needs %d whole numbers adding up to 100." % room["distance"])
+            me["solo_plans"] = [plan[:] for plan in plans]
+            me["plan"] = me["solo_plans"][0]
+            return room_state(room, me["token"])
         if room.get("horse_mode", "own") != "own": raise Err("Training is automatic for the selected horse mode.")
         plan = d.get("plan")
         if not valid_plan(plan, room["distance"]):
@@ -787,13 +880,21 @@ def api(path, d):
             raise Err("Already started.")
         if any(not player_ready(room,p) for p in room["players"]):
             raise Err("Waiting for: " + ", ".join(p["name"] for p in room["players"] if not player_ready(room,p)))
-        if len(room["players"]) + room["ai"] < 2:
+        runner_count = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
+        if runner_count < 2:
             raise Err("Add at least one AI horse or wait for another player.")
         rnd = random.Random(secrets.randbits(64))
         names = rnd.sample(AI_NAMES, min(room["ai"], len(AI_NAMES))) + ["AI %d" % (i + 1) for i in range(max(0, room["ai"] - len(AI_NAMES)))]
-        entries = [dict(name=p["horse"]["name"], plan=(p["plan"] if room.get("horse_mode", "own")=="own" else HORSE_BY_ID[p["horse"]["roster_id"]]["plans"][str(room["distance"])]["plan"]), ai=False, owner=p["name"], color=p["horse"]["color"], style=p["horse"]["style"], stable=p["horse"].get("stable", ""), roster_id=p["horse"].get("roster_id"),
-                        speeds=p["horse"]["speeds"], jockey=p["horse"]["jockey"],
-                        form=" ".join(str(x) for x in reversed(room.get("form", {}).get(p["horse"]["name"].lower(), [])[-8:]))) for p in room["players"]]
+        entries = []
+        for p in room["players"]:
+            if room.get("solo_mode"):
+                for i, horse in enumerate(p.get("solo_horses", [])):
+                    entries.append(dict(name=horse["name"], plan=p["solo_plans"][i], ai=False, owner=p["name"], color=horse["color"], style=horse["style"], stable=horse.get("stable", ""),
+                                        speeds=horse["speeds"], jockey=horse["jockey"], form=""))
+            else:
+                entries.append(dict(name=p["horse"]["name"], plan=(p["plan"] if room.get("horse_mode", "own")=="own" else HORSE_BY_ID[p["horse"]["roster_id"]]["plans"][str(room["distance"])]["plan"]), ai=False, owner=p["name"], color=p["horse"]["color"], style=p["horse"]["style"], stable=p["horse"].get("stable", ""), roster_id=p["horse"].get("roster_id"),
+                                     speeds=p["horse"]["speeds"], jockey=p["horse"]["jockey"],
+                                     form=" ".join(str(x) for x in reversed(room.get("form", {}).get(p["horse"]["name"].lower(), [])[-8:]))))
         ensure_ai(room)
         for k, e in enumerate(room["ai_field"]):
             entries.append(dict(e, color=HORSE_COLORS[(len(room["players"]) + k) % len(HORSE_COLORS)]))
@@ -858,9 +959,9 @@ def api(path, d):
             raise Err("You have no " + kind + " uses left.")
         cur = frame_now(rc)
         finish = room["result"]["distance"] * RACE_FPS
-        duration = min(room.get("shield_duration", 1) * RACE_FPS, finish - cur) if kind == "shield" else RACE_FPS
-        if duration <= 0 or (kind != "shield" and cur + duration > finish):
-            raise Err("There is not enough race left for the full power duration.")
+        duration = min(room.get("shield_duration", 1) * RACE_FPS, finish - cur) if kind == "shield" else min(RACE_FPS, finish - cur)
+        if duration <= 0:
+            raise Err("The race has finished; powers are no longer available.")
         own_horse = me["horse"]["name"]
         target = own_horse
         shift = 0
@@ -895,18 +996,32 @@ def api(path, d):
         if not host:
             raise Err("Only the host can start the next round.")
         R = room["result"]
+        solo_won = bool(room.get("solo_mode") and any(not h["ai"] and h["owner"] == me["name"] and h["position"] == 1 for h in R["horses"]))
         room["last"] = dict(distance=R["distance"], horses=[dict(name=h["name"], stable=h.get("stable", ""), ai=h["ai"], owner=h["owner"], roster_id=h.get("roster_id"), position=h["position"], total=h["total"], plan=h["plan"]) for h in R["horses"]])
         for p in room["players"]:
             p["last_plan"] = p["plan"] if room.get("horse_mode") == "own" else None
-        room["phase"], room["result"], room["rc"], room["ai_field"] = "lobby", None, None, None
+        if room.get("solo_mode") and solo_won:
+            room["solo_previous_names"] = [h["name"] for h in R["horses"]]
+            room["solo_level"] = room.get("solo_level", 1) + 1
+            room["ai"] = min(MAX_RUNNERS - room["solo_horse_count"], room["ai"] + 1)
+            room["solo_opponents"] = room["ai"]
+            for p in room["players"]:
+                draw_solo_horses(room, p)
+            room["ai_field"] = None
+        room["phase"], room["result"], room["rc"] = "lobby", None, None
+        if room.get("solo_mode") and solo_won:
+            room["ai_field"] = None
+        elif not room.get("solo_mode") and room.get("change_horses_on_replay", True):
+            room["ai_field"] = None
         room["power_events"] = []
         room["round"] += 1
         for p in room["players"]:
-            p["plan"] = None
+            p["plan"] = p.get("solo_plans", [None])[0] if room.get("solo_mode") else None
             p["powers"] = room_power_counts(room)
-        if room.get("horse_mode") == "random": assign_random_roster(room)
-        elif room.get("horse_mode") == "choose":
-            for p in room["players"]: p["horse"] = None
+        if room.get("horse_mode") == "random" and (not room.get("solo_mode") and room.get("change_horses_on_replay", True)):
+            assign_random_roster(room)
+        if room.get("solo_mode"):
+            add_room_message(room, "Challenge", "Level %d cleared. New horses and one more opponent are ready." % (room["solo_level"] - 1) if solo_won else "Level %d: try again with your adjusted training." % room["solo_level"], "system")
         return room_state(room, me["token"])
     if path == "/api/leave":
         add_room_message(room, "Room", f"{me['name']} left the room.", "system")
