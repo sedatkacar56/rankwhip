@@ -516,6 +516,7 @@ def room_state(room, token):
     lt = room.get("last")
     if lt and room["phase"] == "lobby":
         st["last"] = dict(distance=lt["distance"], horses=[dict(name=h["name"], stable=h["stable"], ai=h["ai"], position=h["position"], total=h["total"],
+                          ranks=h.get("ranks", []),
                           plan=h["plan"] if ((h["ai"] and not room.get("hide_ai_training", True)) or (not h["ai"] and not h.get("roster_id") and me and h["owner"] == me["name"])) else None, you=bool(me and not h["ai"] and h["owner"] == me["name"])) for h in lt["horses"]])
         st["your_last"] = me.get("last_plan") if me else None
     if room["phase"] == "done":
@@ -1029,7 +1030,7 @@ def api(path, d):
         solo_won = bool(room.get("solo_mode") and any(not h["ai"] and h["owner"] == me["name"] and h["position"] == 1 for h in R["horses"]))
         stay_solo_level = bool(room.get("solo_mode") and solo_won and d.get("solo_stay_level"))
         advance_solo_level = bool(room.get("solo_mode") and solo_won and not stay_solo_level)
-        room["last"] = dict(distance=R["distance"], horses=[dict(name=h["name"], stable=h.get("stable", ""), ai=h["ai"], owner=h["owner"], roster_id=h.get("roster_id"), position=h["position"], total=h["total"], plan=h["plan"]) for h in R["horses"]])
+        room["last"] = dict(distance=R["distance"], horses=[dict(name=h["name"], stable=h.get("stable", ""), ai=h["ai"], owner=h["owner"], roster_id=h.get("roster_id"), position=h["position"], total=h["total"], ranks=h.get("ranks", []), plan=h["plan"]) for h in R["horses"]])
         for p in room["players"]:
             p["last_plan"] = p["plan"] if room.get("horse_mode") == "own" else None
         if advance_solo_level:
