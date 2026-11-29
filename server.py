@@ -596,27 +596,24 @@ def ensure_ai(room):
 
 
 def draw_solo_horses(room, player, rnd=None):
-    """Give the solo player a fresh set of named horses while keeping their plans."""
+    """Keep existing solo horses and only add extras when the team needs them."""
     rnd = rnd or random.Random(secrets.randbits(64))
     D = room["distance"]
     candidates = [x for x in AI_POOL.get(D, []) if len(x[2]) == D and sum(x[2]) == 100]
     rnd.shuffle(candidates)
     count = room.get("solo_horse_count", 2)
-    previous = {str(n).casefold() for n in room.get("solo_previous_names", [])}
-    fresh = [x for x in candidates if x[0].casefold() not in previous]
-    if len(fresh) >= count:
-        candidates = fresh
-    horses = []
-    used = set()
-    for i in range(count):
-        choice = next((x for x in candidates if x[0].lower() not in used), None)
+    horses = list(player.get("solo_horses", []))[:count]
+    used = {h["name"].casefold() for h in horses}
+    for i in range(len(horses), count):
+        choice = next((x for x in candidates if x[0].casefold() not in used), None)
         if choice:
             name, stable = choice[0], choice[1]
-            used.add(name.lower())
         else:
             name, stable = "Challenge Horse %d-L%d" % (i + 1, room.get("solo_level", 1)), ""
-        horses.append(make_horse(name, rnd, HORSE_COLORS[i % len(HORSE_COLORS)]))
-        horses[-1]["stable"] = stable
+        horse = make_horse(name, rnd, HORSE_COLORS[i % len(HORSE_COLORS)])
+        horse["stable"] = stable
+        horses.append(horse)
+        used.add(name.casefold())
     player["solo_horses"] = horses
     player["horse"] = horses[0] if horses else None
     if len(player.get("solo_plans", [])) != count:
@@ -678,7 +675,7 @@ def api(path, d):
         if solo_mode:
             player["solo_horses"] = [own]
             player["solo_plans"] = [None] * solo_count
-            draw_solo_horses(room, player)
+                    draw_solo_horses(room, player)
             room["hide_ai_training"] = True
             room["power_count_settings"] = {"whip": 0, "spur": 0, "block": 0, "shield": 0}
             room["power_counts_custom"] = True
