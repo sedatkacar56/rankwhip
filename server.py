@@ -1043,15 +1043,10 @@ def api(path, d):
         for p in room["players"]:
             p["last_plan"] = p["plan"] if room.get("horse_mode") == "own" else None
         if advance_solo_level:
-            room["solo_previous_names"] = [h["name"] for h in R["horses"]]
             room["solo_level"] = room.get("solo_level", 1) + 1
-            room["ai"] = min(MAX_RUNNERS - room["solo_horse_count"], room["ai"] + 1)
             room["solo_opponents"] = room["ai"]
-            for p in room["players"]:
-                draw_solo_horses(room, p)
-            room["ai_field"] = None
         room["phase"], room["result"], room["rc"] = "lobby", None, None
-        if room.get("solo_mode") and solo_won:
+        if stay_solo_level:
             room["ai_field"] = None
         elif not room.get("solo_mode") and room.get("change_horses_on_replay", True):
             room["ai_field"] = None
@@ -1064,7 +1059,7 @@ def api(path, d):
             assign_random_roster(room)
         if room.get("solo_mode"):
             if advance_solo_level:
-                message = "Level %d cleared. New horses and one more opponent are ready." % (room["solo_level"] - 1)
+                message = "Level %d started with the same horses and opponents." % room["solo_level"]
             elif stay_solo_level:
                 message = "You stayed on Level %d. A fresh opponent lineup is ready." % room["solo_level"]
             else:
