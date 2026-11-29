@@ -860,8 +860,13 @@ def api(path, d):
         mode=room.get("horse_mode", "own")
         jid=d.get("jockey_id")
         if d.get("choose_jockey"):
-            if not isinstance(jid,int) or not 0 <= jid < len(JOCKEY_CATALOG): raise Err("Choose a jockey from the list.")
-            me["jockey_choice"]=JOCKEY_CATALOG[jid]["name"]
+            selected_name=d.get("jockey_name")
+            if isinstance(selected_name, str):
+                if selected_name not in JOCKEY_BY_NAME: raise Err("That jockey is no longer in the list. Search and select again.")
+                me["jockey_choice"]=selected_name
+            elif not isinstance(jid,int) or not 0 <= jid < len(JOCKEY_CATALOG): raise Err("Choose a jockey from the list.")
+            else:
+                me["jockey_choice"]=JOCKEY_CATALOG[jid]["name"]
         else:
             me["jockey_choice"]=None
         apply_player_jockey(me)
