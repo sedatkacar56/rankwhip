@@ -508,6 +508,7 @@ def room_state(room, token):
                                   jockey=h["jockey"]["name"], speeds=h["speeds"][:room["distance"]],
                                   jspeeds=h["jockey"]["speeds"][:room["distance"]]) for h in solo_horses]
         st["your_plans"] = me.get("solo_plans", [])
+        st["solo_history"] = room.get("solo_history", [])
         st["solo_won"] = bool(room.get("result") and any(not h["ai"] and h["owner"] == me["name"] and h["position"] == 1 for h in room["result"]["horses"]))
         st["solo_opponents"] = room.get("solo_opponents", room["ai"])
     if room["phase"] == "lobby":
@@ -670,6 +671,7 @@ def api(path, d):
         room = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, hide_ai_training=True,
                     solo_mode=solo_mode, solo_level=1, solo_horse_count=solo_count, solo_opponents=initial_ai, change_horses_on_replay=True,
                     points_enabled=False, scores={name: 0},
+                    solo_history=[],
                     shield_enabled=False, shield_duration=1, horse_mode="own", power_count_settings=power_counts(12), power_counts_custom=False, phase="lobby", round=1, result=None, power_events=[], power_effects=dict(DEFAULT_POWER_EFFECTS), chat=[], pokes=[], next_chat_id=0, next_poke_id=0,
                     players=[player])
         ROOMS[c] = room
@@ -1030,6 +1032,13 @@ def api(path, d):
         solo_won = bool(room.get("solo_mode") and any(not h["ai"] and h["owner"] == me["name"] and h["position"] == 1 for h in R["horses"]))
         stay_solo_level = bool(room.get("solo_mode") and solo_won and d.get("solo_stay_level"))
         advance_solo_level = bool(room.get("solo_mode") and solo_won and not stay_solo_level)
+        if room.get("solo_mode"):
+            room.setdefault("solo_history", []).append(dict(
+                level=room.get("solo_level", 1), race=room["round"], distance=R["distance"],
+                horses=[dict(name=h["name"], ai=h["ai"], you=bool(not h["ai"] and h["owner"] == me["name"]),
+                             position=h["position"], total=h["total"], ranks=h.get("ranks", []),
+                             plan=h.get("plan") if not h["ai"] and h["owner"] == me["name"] else None)
+                        for h in R["horses"]]))
         room["last"] = dict(distance=R["distance"], horses=[dict(name=h["name"], stable=h.get("stable", ""), ai=h["ai"], owner=h["owner"], roster_id=h.get("roster_id"), position=h["position"], total=h["total"], ranks=h.get("ranks", []), plan=h["plan"]) for h in R["horses"]])
         for p in room["players"]:
             p["last_plan"] = p["plan"] if room.get("horse_mode") == "own" else None
