@@ -675,7 +675,7 @@ def api(path, d):
         if solo_mode:
             player["solo_horses"] = [own]
             player["solo_plans"] = [None] * solo_count
-                    draw_solo_horses(room, player)
+            draw_solo_horses(room, player)
             room["hide_ai_training"] = True
             room["power_count_settings"] = {"whip": 0, "spur": 0, "block": 0, "shield": 0}
             room["power_counts_custom"] = True
