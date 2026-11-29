@@ -1027,10 +1027,12 @@ def api(path, d):
                     room.setdefault("scores", {}).setdefault(horse["owner"], 0)
                     room["scores"][horse["owner"]] += int(horse.get("points_earned", 0))
         solo_won = bool(room.get("solo_mode") and any(not h["ai"] and h["owner"] == me["name"] and h["position"] == 1 for h in R["horses"]))
+        stay_solo_level = bool(room.get("solo_mode") and solo_won and d.get("solo_stay_level"))
+        advance_solo_level = bool(room.get("solo_mode") and solo_won and not stay_solo_level)
         room["last"] = dict(distance=R["distance"], horses=[dict(name=h["name"], stable=h.get("stable", ""), ai=h["ai"], owner=h["owner"], roster_id=h.get("roster_id"), position=h["position"], total=h["total"], plan=h["plan"]) for h in R["horses"]])
         for p in room["players"]:
             p["last_plan"] = p["plan"] if room.get("horse_mode") == "own" else None
-        if room.get("solo_mode") and solo_won:
+        if advance_solo_level:
             room["solo_previous_names"] = [h["name"] for h in R["horses"]]
             room["solo_level"] = room.get("solo_level", 1) + 1
             room["ai"] = min(MAX_RUNNERS - room["solo_horse_count"], room["ai"] + 1)
@@ -1051,7 +1053,13 @@ def api(path, d):
         if room.get("horse_mode") == "random" and (not room.get("solo_mode") and room.get("change_horses_on_replay", True)):
             assign_random_roster(room)
         if room.get("solo_mode"):
-            add_room_message(room, "Challenge", "Level %d cleared. New horses and one more opponent are ready." % (room["solo_level"] - 1) if solo_won else "Level %d: try again with your adjusted training." % room["solo_level"], "system")
+            if advance_solo_level:
+                message = "Level %d cleared. New horses and one more opponent are ready." % (room["solo_level"] - 1)
+            elif stay_solo_level:
+                message = "You stayed on Level %d. A fresh opponent lineup is ready." % room["solo_level"]
+            else:
+                message = "Level %d: try again with your adjusted training." % room["solo_level"]
+            add_room_message(room, "Challenge", message, "system")
         return room_state(room, me["token"])
     if path == "/api/leave":
         add_room_message(room, "Room", f"{me['name']} left the room.", "system")
