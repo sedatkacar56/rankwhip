@@ -4,7 +4,7 @@ Multiplayer training race with Whip, Spur, and Block. The host can use the defau
 ## How a game goes
 1. One person opens the link, writes a name, presses **Create a new room** and gets a 4-letter code.
 2. Friends open the same link, write a name and enter the code (**Join room**).
-3. Host picks the distance (5-24 furlongs), horse mode, and AI count.
+3. Host picks the distance (5-24 furlongs), horse mode, AI count, and optional AI race categories. **All horses** is the default; category checks can be combined. One horse appears only once in a race, using an estimate from a matching category and distance.
 4. In default mode, each player selects a training set or writes a secret plan: exactly `distance` whole numbers that add up to 100. In random/chosen horse mode, the horse's saved training is automatic and secret even from its rider.
 5. Host can adjust Whip, Spur, and Block use counts for everyone (0-24 each) or restore the distance defaults. AI gets the same count settings.
 6. Host presses **Start the race**. The race is shown furlong by furlong; plans are revealed according to the room mode.
@@ -12,14 +12,14 @@ Multiplayer training race with Whip, Spur, and Block. The host can use the defau
 
 ## Race rule
 Per furlong: higher number = better (rank 0), next = 1 point, ... Ties are random (equal speeds, no jockeys, no ground). Lowest total rank points wins; a tie for the win is decided at random and shown.
-AI horses use random plans in several styles (flat, levels, spikes, equal share, front/back loaded, blocks).
+AI horses use training estimates derived from race ranks. With `ai_category_pool.json`, the host can filter by Champion, Classic, Bronze, Silver, Gold, Cup, Knockout, or Unknown. Cup combines Mini Cup and named Cup races. The same horse may have separate records and training estimates for different races. If the category file is absent, the older unfiltered AI pool is used.
 
 ## Run on your computer
     python3 server.py
 Open http://localhost:8000 . Phones on the same wifi: http://<your-mac-ip>:8000 . No libraries needed (Python 3.9+).
 
 ## Deploy on Render (free)
-The local `horse_catalog.json`, `training_library.json`, and `jockey_catalog.json` contain real horse/stable names and private training material. They are excluded from Git. Do not publish these files or deploy this version until the owner explicitly approves. A code-only deploy hides roster/jockey/preset controls and leaves the default manual mode available.
+The local `horse_catalog.json`, `training_library.json`, and `jockey_catalog.json` are excluded from Git. The category filter uses the included `ai_category_pool.json` data, which contains horse names, race categories, and training estimates derived from race ranks. A code-only deploy without the category file falls back to the older unfiltered AI pool.
 
 1. Put this folder in a GitHub repository (private is fine) only after the owner approves the data release.
 2. Render dashboard -> New -> Web Service -> pick the repo. Render reads `render.yaml` (runtime Python, start command `python3 server.py`, health check `/health`).
@@ -29,5 +29,6 @@ Notes: rooms live in memory only. The free plan sleeps after ~15 minutes without
 ## Files
 - `server.py` race logic, rooms, API (no outside libraries)
 - `index.html` the whole page
+- `ai_category_pool.json` category and distance-specific AI race records (training values are estimates)
 - `horse_catalog.json`, `training_library.json`, `jockey_catalog.json` local-only roster, training, and jockey lists (ignored by Git)
 - `render.yaml`, `.gitignore`, this README

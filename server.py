@@ -29,6 +29,39 @@ HORSE_BY_ID = {str(i): h for i, h in enumerate(HORSE_CATALOG)}
 TRAINING_LIBRARY = load_json_file("training_library.json", {})
 JOCKEY_CATALOG = load_json_file("jockey_catalog.json", [])
 JOCKEY_BY_NAME = {j.get("name"): j for j in JOCKEY_CATALOG if isinstance(j, dict) and j.get("name")}
+AI_CATEGORY_POOL = load_json_file("ai_category_pool.json", [])
+AI_CATEGORY_FILTERS = ["Champion", "Classic", "Bronze", "Silver", "Gold", "Cup", "Knockout", "Unknown"]
+AI_CATEGORY_MEMBERS = {
+    "Champion": {"Champion"}, "Classic": {"Classic"}, "Bronze": {"Bronze"},
+    "Silver": {"Silver"}, "Gold": {"Gold"}, "Cup": {"Mini Cup", "Chester Cup", "July Cup", "Doonside Cup"},
+    "Knockout": {"Knockout"}, "Unknown": {"Unknown"},
+}
+AI_CATEGORY_CANONICAL = {name.casefold(): name for names in AI_CATEGORY_MEMBERS.values() for name in names}
+AI_CATEGORY_CANONICAL["unknown"] = "Unknown"
+HORSE_STABLE_BY_NAME = {str(h.get("name", "")).casefold(): h.get("stable", "") for h in HORSE_CATALOG if isinstance(h, dict) and h.get("name")}
+
+def build_ai_category_index(rows):
+    index = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        try:
+            distance = int(row.get("distance"))
+            plan = row.get("training")
+            if not 5 <= distance <= 24 or not isinstance(plan, list) or len(plan) != distance:
+                continue
+            if any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in plan) or sum(plan) != 100:
+                continue
+        except (TypeError, ValueError):
+            continue
+        name = str(row.get("horse", "")).strip()
+        if not name:
+            continue
+        category = AI_CATEGORY_CANONICAL.get(str(row.get("category") or "Unknown").strip().casefold(), "Unknown")
+        index.setdefault(distance, {}).setdefault(category, {}).setdefault(name.casefold(), []).append(row)
+    return index
+
+AI_CATEGORY_INDEX = build_ai_category_index(AI_CATEGORY_POOL)
 ROOMS = {}
 MAX_ROOMS = 300
 ROOM_TTL = 6 * 3600
@@ -260,7 +293,7 @@ def simulate(D, entries, rnd):
     tie_top = sum(1 for t in totals if t == min(totals)) > 1
     horses = []
     for i, e in enumerate(entries):
-        horses.append(dict(stable=e.get("stable", ""), real=e.get("real", False), roster_id=e.get("roster_id"), form=e.get("form", ""), name=e["name"], plan=e["plan"], ai=e["ai"], owner=e["owner"], color=e["color"], style=e["style"],
+        horses.append(dict(stable=e.get("stable", ""), real=e.get("real", False), category=e.get("category", ""), race=e.get("race", ""), date=e.get("date", ""), roster_id=e.get("roster_id"), form=e.get("form", ""), name=e["name"], plan=e["plan"], ai=e["ai"], owner=e["owner"], color=e["color"], style=e["style"],
                            jockey=e["jockey"]["name"], speeds=e["speeds"][:D], jspeeds=e["jockey"]["speeds"][:D],
                            ranks=ranks[i][:], base_ranks=ranks[i][:], how=how[i], total=totals[i], position=pos[i], base_position=pos[i]))
     horses.sort(key=lambda h: h["position"])
@@ -480,6 +513,10 @@ def clean_name(s):
 def room_state(room, token):
     me = next((p for p in room["players"] if p["token"] == token), None)
     solo_horses = me.get("solo_horses", []) if me and room.get("solo_mode") else []
+    human_names = room_human_horse_names(room)
+    max_ai = min(MAX_AI, MAX_RUNNERS - (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])))
+    if AI_CATEGORY_INDEX:
+        max_ai = min(max_ai, len(ai_category_groups(room["distance"], room.get("ai_categories", []), human_names)))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
     st = dict(code=room["code"], phase=room["phase"], distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
@@ -489,11 +526,12 @@ def room_state(room, token):
               host=bool(me and me["token"] == room["host"]), you=me["name"] if me else None,
               players=[dict(name=p["name"], horse=(" / ".join(h["name"] for h in p.get("solo_horses", [])) if room.get("solo_mode") else p["horse"]["name"] if p.get("horse") else "Choose a horse"), color=(p.get("solo_horses", [{}])[0].get("color", HORSE_COLORS[0]) if room.get("solo_mode") else p["horse"]["color"] if p.get("horse") else HORSE_COLORS[0]), ready=player_ready(room,p), host=p["token"] == room["host"]) for p in room["players"]],
               horse_mode=room.get("horse_mode", "own"), roster_available=bool(HORSE_CATALOG), training_library_available=bool(TRAINING_LIBRARY), jockey_names=[dict(id=i, name=j["name"], stable=j.get("stable", ""), group=j.get("group", ""), quality=j.get("quality", "estimate")) for i, j in sorted(enumerate(JOCKEY_CATALOG), key=lambda pair: str(pair[1].get("name", "")).casefold()) if isinstance(j, dict) and j.get("name")],
+              ai_category_filter_available=bool(AI_CATEGORY_INDEX), ai_categories=room.get("ai_categories", []), ai_category_counts=ai_category_counts(room["distance"], human_names) if AI_CATEGORY_INDEX else {},
               hide_ai_training=bool(room.get("hide_ai_training", True)),
               your_horse_id=me["horse"].get("roster_id") if me and me.get("horse") else None,
               your_jockey_choice=me.get("jockey_choice") if me else None,
               your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, your_powers={**room_power_counts(room), **(me.get("powers", {}) if me else {})},
-              power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), power_counts_custom=bool(room.get("power_counts_custom", False)), max_ai=min(MAX_AI, MAX_RUNNERS - (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"]))),
+              power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), power_counts_custom=bool(room.get("power_counts_custom", False)), max_ai=max_ai,
               ai_use_powers=bool(room.get("ai_use_powers", False)),
               shield_enabled=bool(room.get("shield_enabled", False)), shield_duration=room.get("shield_duration", 1),
               power_effect_pct={k: round(v * 100) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
@@ -513,7 +551,7 @@ def room_state(room, token):
         st["solo_opponents"] = room.get("solo_opponents", room["ai"])
     if room["phase"] == "lobby":
         ensure_ai(room)
-        st["ai_field"] = [dict(name=e["name"], stable=e["stable"], real=e["real"], plan=None if room.get("hide_ai_training", True) else e["plan"], style=e["style"], jockey=e["jockey"]["name"]) for e in room["ai_field"]]
+        st["ai_field"] = [dict(name=e["name"], stable=e["stable"], real=e["real"], category=e.get("category", ""), race=e.get("race", ""), date=e.get("date", ""), plan=None if room.get("hide_ai_training", True) else e["plan"], style=e["style"], jockey=e["jockey"]["name"]) for e in room["ai_field"]]
     lt = room.get("last")
     if lt and room["phase"] == "lobby":
         st["last"] = dict(distance=lt["distance"], horses=[dict(name=h["name"], stable=h["stable"], ai=h["ai"], position=h["position"], total=h["total"],
@@ -553,6 +591,46 @@ def clean_room_message(value, limit=240):
     return " ".join(str(value or "").split()).strip()[:limit]
 
 
+def clean_ai_categories(value):
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        return None
+    selected = []
+    for item in value:
+        label = str(item or "").strip()
+        if label not in AI_CATEGORY_FILTERS:
+            return None
+        if label not in selected:
+            selected.append(label)
+    return selected
+
+
+def ai_category_groups(distance, categories=None, exclude_names=None):
+    excluded = {str(n).casefold() for n in (exclude_names or [])}
+    selected = set(categories or [])
+    allowed = set().union(*(AI_CATEGORY_MEMBERS[c] for c in selected)) if selected else None
+    groups = {}
+    for category, horses in AI_CATEGORY_INDEX.get(int(distance), {}).items():
+        if allowed is not None and category not in allowed:
+            continue
+        for name, records in horses.items():
+            if name in excluded:
+                continue
+            groups.setdefault(name, []).extend(records)
+    return groups
+
+
+def ai_category_counts(distance, exclude_names=None):
+    return {category: len(ai_category_groups(distance, [category], exclude_names)) for category in AI_CATEGORY_FILTERS}
+
+
+def room_human_horse_names(room):
+    names = {p.get("horse", {}).get("name", "").casefold() for p in room.get("players", []) if p.get("horse")}
+    names.update(h.get("name", "").casefold() for p in room.get("players", []) for h in p.get("solo_horses", []))
+    return names
+
+
 def frame_now(rc):
     if rc["state"] == "play":
         return rc["base_frame"] + (time.time() - rc["base_t"]) * (1000.0 / (100 + 5 * rc["n"])) * rc["speed"]
@@ -563,35 +641,53 @@ def draw_ai(room, rnd=None):
     """AI opponents are drawn in the lobby so every player can see their trainings BEFORE the race and adjust."""
     rnd = rnd or random.Random(secrets.randbits(64))
     D = room["distance"]
-    used = {p["horse"]["name"].lower() for p in room["players"] if p.get("horse")}
-    used.update(h["name"].lower() for p in room["players"] for h in p.get("solo_horses", []))
-    used.update(str(n).lower() for n in room.get("solo_previous_names", []))
-    cand = [r for r in AI_POOL.get(D, []) if r[0].lower() not in used and len(r[2]) == D and sum(r[2]) == 100]
+    human_names = room_human_horse_names(room)
+    used = set(human_names)
+    used.update(str(n).casefold() for n in room.get("solo_previous_names", []))
+    category_rows = ai_category_groups(D, room.get("ai_categories", []), human_names) if AI_CATEGORY_INDEX else {}
+    category_names = [n for n in category_rows if n not in used]
+    rnd.shuffle(category_names)
+    # Prefer fresh solo opponents; reuse category-matched horses before inventing names.
+    chosen_names = category_names[:room["ai"]]
+    if len(chosen_names) < room["ai"]:
+        remaining = [n for n in category_rows if n not in human_names and n not in chosen_names]
+        rnd.shuffle(remaining)
+        chosen_names.extend(remaining[:room["ai"] - len(chosen_names)])
+    cand = [r for r in AI_POOL.get(D, []) if r[0].casefold() not in human_names and len(r[2]) == D and sum(r[2]) == 100]
     rnd.shuffle(cand)
     field = []
     for k in range(room["ai"]):
-        if k < len(cand):
+        category = race = date = source = ""
+        if k < len(chosen_names):
+            record = rnd.choice(category_rows[chosen_names[k]])
+            nm = str(record["horse"]).strip()
+            stable = HORSE_STABLE_BY_NAME.get(nm.casefold(), "")
+            plan = list(record["training"])
+            category = AI_CATEGORY_CANONICAL.get(str(record.get("category") or "Unknown").strip().casefold(), "Unknown")
+            race, date, source = str(record.get("race") or ""), str(record.get("date") or ""), str(record.get("source") or "estimate")
+            real = True
+        elif not AI_CATEGORY_INDEX and k < len(cand):
             nm, stable, plan, real = cand[k][0], cand[k][1], list(cand[k][2]), True
         else:
-            free = [x for x in AI_NAMES if x.lower() not in used]
+            free = [x for x in AI_NAMES if x.casefold() not in used]
             nm = rnd.choice(free) if free else "AI %d" % (k + 1)
             suffix = 2
             base = nm
-            while nm.lower() in used:
+            while nm.casefold() in used:
                 nm = "%s-%d" % (base, suffix)
                 suffix += 1
             stable, plan, real = "", ai_plan(D, rnd), False
-        used.add(nm.lower())
+        used.add(nm.casefold())
         h = make_horse(nm, rnd, HORSE_COLORS[k % len(HORSE_COLORS)], stable_ai_jockey_name(nm))
-        field.append(dict(name=nm, plan=plan, ai=True, owner="AI", stable=stable, real=real, color=h["color"], style=h["style"], speeds=h["speeds"], jockey=h["jockey"]))
-    room["ai_field"], room["ai_key"] = field, (D, room["ai"])
+        field.append(dict(name=nm, plan=plan, ai=True, owner="AI", stable=stable, real=real, category=category, race=race, date=date, source=source, color=h["color"], style=h["style"], speeds=h["speeds"], jockey=h["jockey"]))
+    room["ai_field"], room["ai_key"] = field, (D, room["ai"], tuple(sorted(room.get("ai_categories", []))))
 
 
 def ensure_ai(room):
-    names = {p["horse"]["name"].lower() for p in room["players"] if p.get("horse")}
-    names.update(h["name"].lower() for p in room["players"] for h in p.get("solo_horses", []))
+    names = room_human_horse_names(room)
     f = room.get("ai_field")
-    if f is None or room.get("ai_key") != (room["distance"], room["ai"]) or any(e["name"].lower() in names for e in f):
+    key = (room["distance"], room["ai"], tuple(sorted(room.get("ai_categories", []))))
+    if f is None or room.get("ai_key") != key or any(e["name"].casefold() in names for e in f):
         draw_ai(room)
 
 
@@ -666,7 +762,7 @@ def api(path, d):
         hn = clean_name(d.get("horse")) or (name + "'s horse")
         own = make_horse(hn, random.Random(secrets.randbits(64)), HORSE_COLORS[0])
         player = dict(name=name, token=tok, plan=None, powers=power_counts(12), horse=own, own_horse=own, jockey_choice=None, jockey_random=own["jockey"]["name"])
-        room = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_use_powers=False, hide_ai_training=True,
+        room = dict(code=c, created=time.time(), touched=time.time(), host=tok, distance=12, ai=initial_ai, ai_categories=[], ai_use_powers=False, hide_ai_training=True,
                     solo_mode=solo_mode, solo_level=1, solo_horse_count=solo_count, solo_opponents=initial_ai, change_horses_on_replay=True,
                     points_enabled=False, scores={name: 0},
                     solo_history=[],
@@ -767,11 +863,22 @@ def api(path, d):
         ai = int(d.get("ai", room["ai"]))
         if not 5 <= D <= 24:
             raise Err("Distance must be 5 to 24 furlongs.")
+        categories = clean_ai_categories(d.get("ai_categories", room.get("ai_categories", [])))
+        if categories is None:
+            raise Err("Choose valid AI race categories.")
+        if categories and not AI_CATEGORY_INDEX:
+            raise Err("AI race category data is unavailable on this server.")
+        distance_changed = D != room["distance"]
+        category_changed = categories != room.get("ai_categories", [])
         max_ai = min(MAX_AI, MAX_RUNNERS - (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])))
-        if not 0 <= ai <= max_ai:
-            raise Err("With %d human players, choose 0 to %d AI horses (24 horses maximum)." % (len(room["players"]), max_ai))
+        if AI_CATEGORY_INDEX:
+            max_ai = min(max_ai, len(ai_category_groups(D, categories, room_human_horse_names(room))))
+        if not 0 <= ai <= min(MAX_AI, MAX_RUNNERS - (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"]))):
+            raise Err("With %d human players, choose 0 to %d AI horses (24 horses maximum)." % (len(room["players"]), min(MAX_AI, MAX_RUNNERS - (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])))))
+        if ai > max_ai:
+            ai = max_ai
         if room.get("solo_mode") and ai < 1:
-            raise Err("A solo training level needs at least one opponent.")
+            raise Err("No AI horses match the selected category at this distance. Choose another category or distance.")
         mode = d.get("horse_mode", room.get("horse_mode", "own"))
         if mode not in ("own", "random", "choose"):
             raise Err("Choose own, random, or choose horse mode.")
@@ -786,8 +893,10 @@ def api(path, d):
             shield_duration = d["shield_duration"]
             if isinstance(shield_duration, bool) or not isinstance(shield_duration, int) or not 1 <= shield_duration <= D:
                 raise Err("Shield duration must be from 1 furlong up to the race distance.")
-        distance_changed = D != room["distance"]
         room["distance"], room["ai"] = D, ai
+        room["ai_categories"] = categories
+        if category_changed:
+            room["ai_field"] = None
         if room.get("solo_mode"):
             room["solo_opponents"] = ai
         if distance_changed and shield_duration is None:

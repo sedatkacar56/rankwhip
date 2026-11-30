@@ -1,6 +1,7 @@
 # Family Race - handoff for another AI (written 2026-11-26 by the Trainer AI)
 
 ## 2026-11-27 local features
+- AI opponents can be filtered by race category in the host's Race settings. All horses is the default; category checkboxes can be combined. The 22,291-row `ai_category_pool.json` records horse, category, distance, race title/date, and estimated training. Cup groups Mini Cup, Chester Cup, July Cup, and Doonside Cup; Unknown contains entries without race titles. Each horse is unique within a race, and a matching category/distance race record supplies its estimate. Filtering is shared with all room players.
 - The latest local changes add host-wide horse mode: own named horse/manual plan, random roster horse with hidden plan, or a horse each player selects from a name/stable search.
 - Host can set per-race Whip/Spur/Block use counts from 0–24 per runner and restore the distance-based defaults (12f defaults: 4/2/2). AI and human inventories use the same saved room settings. Custom counts persist across distance changes until defaults are explicitly restored.
 - Start screen includes a separate solo room button with 10 AI; no second human is needed. The host still submits a training in own-horse mode.
@@ -21,7 +22,7 @@ Read this first, then README.md. Owner writes short broken English: answer short
 Multiplayer web game, a copy of the owner's "Training Race" tool for the family. Everyone writes a secret training (exactly `distance` whole numbers adding up to 100), the host starts one race, everybody watches the same race.
 - Live: https://rankwhip.onrender.com (confirmed by owner on 27 Nov; Render service auto-deploys from GitHub `main`)
 - Repo: sedatkacar56/rankwhip. The current local roster/training additions have not been pushed or deployed.
-- Local: `python3 server.py` (PORT env var, default 8000). No libraries. Python 3.9+. Never kill other processes on the owner's Mac (other agents use local ports): use a random free port and kill only your own server.
+- Local: `python3 server.py` (PORT env var, default 8000). No libraries. Python 3.9+. Keep `ai_category_pool.json` beside `server.py` for category filtering. Never kill other processes on the owner's Mac (other agents use local ports): use a random free port and kill only your own server.
 - Push: `git push origin main` works from the owner's Mac (credentials are already stored). Commit with `-c user.name=... -c user.email=...` as before. Render deploys 2-3 minutes after a push.
 
 ## Files
@@ -29,7 +30,8 @@ Multiplayer web game, a copy of the owner's "Training Race" tool for the family.
 |---|---|
 | `server.py` | all logic + API + static serving (~430 lines) |
 | `index.html` | whole page: lobby, plan input, race viewer, result (single file, JS inside `<script>`) |
-| `ai_pool.json` | 40 real opponent horses per distance 5-24f: `{"12":[[horse,stable,[12 numbers]],...]}`. Source: training_race/opponent_trainings.js (Clever ESTIMATES of real plans, not exact) |
+| `ai_category_pool.json` | 22,291 race records with horse, category, distance, title/date, and training estimate. One horse can have separate records for different races. |
+| `ai_pool.json` | Legacy fallback: up to 40 opponent horses per distance, with stable and estimated plan. Used if the category data file is missing. |
 | `assets/` | horse gifs `Horse1..12.gif`, track layers `track/1..7.jpg`, trophies/podium pngs. Served at /assets/ (gif/png/jpg only) |
 | `render.yaml` | Render service (python, `python3 server.py`, health check /health) |
 | `README.md` | how a game goes, deploy notes |
@@ -42,7 +44,7 @@ Viewer engine copied from the tool (Calm mode): FPS=50, BASE=51, finishPos = D*5
 - State: `ROOMS` dict in memory (lost on restart/sleep; rooms close after 6 h; MAX_PLAYERS 12, MAX_AI 8, MAX_ROOMS 300). Every player has a token; the first player is host.
 - `simulate(D, entries, rnd)` ranks per furlong (training, then speeds, then random), returns per horse: plan, ranks, how (s = speed decided, r = random), total, position, form, style, jockey, speeds.
 - `make_horse` / `make_speeds`: each player horse gets random speed values, a style (front runner/stalker/closer/even) and a jockey.
-- `draw_ai` / `ensure_ai`: AI opponents are drawn IN THE LOBBY (name, stable, real training from ai_pool.json for that distance; made-up plan via `ai_plan` if the pool has too few) and shown to everybody before the race; redrawn when distance or AI count changes, on name clash, and after "Race again". The same ones run in the race.
+- `draw_ai` / `ensure_ai`: AI opponents are drawn IN THE LOBBY from `ai_category_pool.json` using the host's selected categories and exact race distance, with one estimate record per unique horse. The selected lineup and category are shown before the race and redrawn when distance, AI count, category, or a human horse changes. Legacy `ai_pool.json` is used if the category file is missing.
 - `room_state(room, token)` builds what each player may see. SECRECY RULES: players see only their OWN plan and speeds; AI plans are visible to all; AI speeds hidden. Never send another player's plan/speeds to a client. After a race `room["last"]` keeps the previous race (places, AI plans, own plan only).
 - Race clock: the HOST controls the race for everybody. `room["rc"]` = {state card|play|pause, speed, base_frame, base_t, replay}. `/api/race` actions: go, pause, resume, speed (0.25, 0.5, 1, 2, 4, 10), skip, replay. The server sends `rc.frame`; each client follows it (page polls every 1.5 s, so expect up to ~1.5 s drift on phones).
 - API (JSON POST unless noted): `/api/create`, `/api/join`, `/api/state` (GET), `/api/settings` (host: distance, ai), `/api/plan`, `/api/start` (host), `/api/race` (host), `/api/next` (host, "Race again": back to lobby, same players, own plan prefilled), `/api/leave`, `/health`.
@@ -63,7 +65,7 @@ Race screen like the tool; horse size/spacing sliders (adjustable before start);
 - Rooms survive restarts (needs a database; free Render has none).
 
 ## How to test (no browser needed)
-1. Random free port, copy `server.py`, `ai_pool.json`, `assets/` to a temp folder, start `PORT=<p> python3 server.py`.
+1. Random free port, copy `server.py`, `ai_pool.json`, `ai_category_pool.json`, `assets/` to a temp folder, start `PORT=<p> python3 server.py`.
 2. Script with `urllib`: create room (host), join (guest), `/api/settings`, `/api/plan` x2, `/api/start`, then check: guest `/api/state` has no other player's plan, guest `/api/race` returns an error, host `go/pause/speed/skip/replay` change `rc`.
 3. Screenshot the page: write a copy of index.html whose `<script>` begins with `sessionStorage.setItem('fr',JSON.stringify({code,token}))`, then `Chrome --headless=new --window-size=1300,1400 --virtual-time-budget=7000 --screenshot=out.png http://127.0.0.1:<p>/`.
 4. Check JS syntax: extract the `<script>` text and run it through `new Function(...)` (osascript -l JavaScript works on this Mac).
