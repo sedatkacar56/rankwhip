@@ -109,16 +109,19 @@ def clean_horse_colors(value):
     if not isinstance(value, dict):
         raise Err("Choose valid horse colors.")
     out = {}
-    for key in ("coat", "mane"):
+    for key in ("coat", "mane", "markings_color"):
         color = str(value.get(key) or "").strip().lower()
         if color and not re.fullmatch(r"#[0-9a-f]{6}", color):
             raise Err("Horse colors must be valid six-digit colors.")
         out[key] = color
+    out["markings"] = str(value.get("markings") or "plain")
+    if out["markings"] not in {"plain", "spots", "dapple", "pinto", "roan"}:
+        raise Err("Choose one of the available coat markings.")
     return out
 
 
 def default_horse_colors():
-    return {"coat": "", "mane": ""}
+    return {"coat": "", "mane": "", "markings": "plain", "markings_color": "#f5f5f5"}
 
 
 def silks_signature(value):
