@@ -161,12 +161,12 @@ let silksDraft=null,silksSyncedRoom="",silksMessage="";
 let horseColorsDraft=null,horseColorsSyncedRoom="",horseColorsMessage="",horseColorPreviewRaf=0;
 function cleanHorseColors(value){const valid=x=>typeof x==="string"&&/^#[0-9a-f]{6}$/i.test(x);const markings=["plain","spots","dapple","pinto","roan"].includes(value?.markings)?value.markings:"plain";return {coat:valid(value?.coat)?value.coat.toLowerCase():"",mane:valid(value?.mane)?value.mane.toLowerCase():"",markings,markings_color:valid(value?.markings_color)?value.markings_color.toLowerCase():"#f5f5f5"}}
 function loadLocalHorseColors(){try{return cleanHorseColors(JSON.parse(localStorage.getItem(HORSE_COLORS_STORE)||"{}"))}catch(e){return cleanHorseColors({})}}
-function horseColorsEditorMarkup(){const d=horseColorsDraft||S?.your_horse_colors||cleanHorseColors({});return `<div class="card" id="horseColorsCard"><h2>🐎 Your horse colors and markings</h2><p class="mut">Choose a coat color, mane/tail color, and optional markings. These save on this browser, apply to all your horses, and are shared with everyone in each room.</p><div class="horse-color-controls"><label><input type="checkbox" data-hcolor-check="coat" ${d.coat?"checked":""} onchange="editHorseColorToggle(this)"> Coat <input type="color" data-hcolor="coat" value="${esc(d.coat||"#8b5a36")}" ${d.coat?"":"disabled"} oninput="editHorseColor(this)"></label><label><input type="checkbox" data-hcolor-check="mane" ${d.mane?"checked":""} onchange="editHorseColorToggle(this)"> Mane and tail <input type="color" data-hcolor="mane" value="${esc(d.mane||"#38251d")}" ${d.mane?"":"disabled"} oninput="editHorseColor(this)"></label><label>Markings <select data-hcolor-markings onchange="editHorseMarkings(this)"><option value="plain">Original coat</option><option value="spots">Appaloosa spots</option><option value="dapple">Dappled</option><option value="pinto">Pinto patches</option><option value="roan">Roan flecks</option></select></label><label>Marking color <input type="color" data-hcolor="markings_color" value="${esc(d.markings_color||"#f5f5f5")}" ${d.markings==="plain"?"disabled":""} oninput="editHorseColor(this)"></label><button class="sec" type="button" onclick="saveHorseColors()">💾 Save as default</button></div><div class="horse-color-preview"><img src="assets/Horse1.gif" alt="Animated horse appearance preview"><canvas aria-hidden="true"></canvas></div><div id="horseColorsStatus" class="silks-saved-note" role="status">${esc(horseColorsMessage||"Preview your changes; Save as default applies them here and in future rooms.")}</div><p class="mut">Visual only. Animation, jockey silks, saddlecloth, and number stay unchanged.</p></div>`}
+function horseColorsEditorMarkup(){const d=horseColorsDraft||S?.your_horse_colors||cleanHorseColors({});return `<div class="card" id="horseColorsCard"><h2>🐎 Your horse colors and markings</h2><p class="mut">Choose a coat color, mane/tail color, and optional markings. These save on this browser, apply to all your horses, and are shared with everyone in each room.</p><div class="horse-color-controls"><label>Real color <select data-hcolor-preset onchange="applyHorseColorPreset(this)"><option value="">Choose a real color…</option>${horseColorPresetOptions()}</select></label><label><input type="checkbox" data-hcolor-check="coat" ${d.coat?"checked":""} onchange="editHorseColorToggle(this)"> Coat <input type="color" data-hcolor="coat" value="${esc(d.coat||"#8b5a36")}" ${d.coat?"":"disabled"} oninput="editHorseColor(this)"></label><label><input type="checkbox" data-hcolor-check="mane" ${d.mane?"checked":""} onchange="editHorseColorToggle(this)"> Mane and tail <input type="color" data-hcolor="mane" value="${esc(d.mane||"#38251d")}" ${d.mane?"":"disabled"} oninput="editHorseColor(this)"></label><label>Markings <select data-hcolor-markings onchange="editHorseMarkings(this)"><option value="plain">Original coat</option><option value="spots">Appaloosa spots</option><option value="dapple">Dappled</option><option value="pinto">Pinto patches</option><option value="roan">Roan flecks</option></select></label><label>Marking color <input type="color" data-hcolor="markings_color" value="${esc(d.markings_color||"#f5f5f5")}" ${d.markings==="plain"?"disabled":""} oninput="editHorseColor(this)"></label><button class="sec" type="button" onclick="saveHorseColors()">💾 Save as default</button></div><div class="horse-color-preview"><img src="assets/Horse1.gif" alt="Animated horse appearance preview"><canvas aria-hidden="true"></canvas></div><div id="horseColorsStatus" class="silks-saved-note" role="status">${esc(horseColorsMessage||"Preview your changes; Save as default applies them here and in future rooms.")}</div><p class="mut">Visual only. Animation, jockey silks, saddlecloth, and number stay unchanged.</p></div>`}
 function syncHorseColorsEditor(){const card=$("#horseColorsCard");if(!card||!horseColorsDraft)return;for(const key of ["coat","mane"]){const check=card.querySelector(`[data-hcolor-check="${key}"]`),input=card.querySelector(`[data-hcolor="${key}"]`);if(check)check.checked=!!horseColorsDraft[key];if(input){input.disabled=!horseColorsDraft[key];if(horseColorsDraft[key])input.value=horseColorsDraft[key]}}const marks=card.querySelector("[data-hcolor-markings]"),markColor=card.querySelector('[data-hcolor="markings_color"]');if(marks)marks.value=horseColorsDraft.markings||"plain";if(markColor){markColor.disabled=horseColorsDraft.markings==="plain";markColor.value=horseColorsDraft.markings_color||"#f5f5f5"}updateHorseColorPreview();if(horseColorsDraft.coat||horseColorsDraft.mane||horseColorsDraft.markings!=="plain")startHorseColorPreviewLoop()}
 function editHorseColor(el){if(!horseColorsDraft)return;const key=el.dataset.hcolor;horseColorsDraft[key]=el.value;const check=$(`#horseColorsCard [data-hcolor-check="${key}"]`);if(check)check.checked=true;const status=$("#horseColorsStatus");if(status)status.textContent="Unsaved changes. Save to share them in the room.";updateHorseColorPreview();startHorseColorPreviewLoop()}
 function editHorseColorToggle(el){const key=el.dataset.hcolorCheck,input=$(`#horseColorsCard [data-hcolor="${key}"]`);if(el.checked){horseColorsDraft[key]=input?.value||"#8b5a36";if(input)input.disabled=false}else horseColorsDraft[key]="";const status=$("#horseColorsStatus");if(status)status.textContent="Unsaved changes. Save to share them in the room.";updateHorseColorPreview();startHorseColorPreviewLoop()}
 function editHorseMarkings(el){if(!horseColorsDraft)return;horseColorsDraft.markings=el.value;const color=$("#horseColorsCard [data-hcolor=markings_color]"),status=$("#horseColorsStatus");if(color)color.disabled=el.value==="plain";if(status)status.textContent="Unsaved changes. Save to share them in this room.";updateHorseColorPreview();startHorseColorPreviewLoop()}
-function updateHorseColorPreview(){const card=$("#horseColorsCard"),img=card?.querySelector(".horse-color-preview img"),canvas=card?.querySelector(".horse-color-preview canvas");if(!img||!canvas||!horseColorsDraft)return;if(!(horseColorsDraft.coat||horseColorsDraft.mane||horseColorsDraft.markings!=="plain")){canvas.style.display="none";return}if(!img.complete||!img.naturalWidth){img.onload=updateHorseColorPreview;return}recolorHorse(img,canvas,horseColorsDraft);canvas.style.display=canvas.dataset.ready?"block":"none"}
+function updateHorseColorPreview(){const card=$("#horseColorsCard"),img=card?.querySelector(".horse-color-preview img"),canvas=card?.querySelector(".horse-color-preview canvas");if(!img||!canvas||!horseColorsDraft)return;paintHorseSprite(img,canvas,null,horseColorsDraft,null)}
 function startHorseColorPreviewLoop(){if(horseColorPreviewRaf)return;const frame=()=>{horseColorPreviewRaf=0;if(!$("#horseColorsCard"))return;updateHorseColorPreview();if(horseColorsDraft&&(horseColorsDraft.coat||horseColorsDraft.mane||horseColorsDraft.markings!=="plain"))horseColorPreviewRaf=requestAnimationFrame(frame)};horseColorPreviewRaf=requestAnimationFrame(frame)}
 async function saveHorseColors(){if(!session||!horseColorsDraft)return;horseColorsDraft=cleanHorseColors(horseColorsDraft);try{S=await call("/api/horse-colors",{...session,horse_colors:horseColorsDraft});try{localStorage.setItem(HORSE_COLORS_STORE,JSON.stringify(horseColorsDraft))}catch(_){}horseColorsSyncedRoom=S.code;horseColorsMessage="Default appearance saved on this browser and applied to this room.";err="";draw()}catch(e){horseColorsMessage=e.message;const status=$("#horseColorsStatus");if(status)status.textContent=e.message}}
 async function syncSavedHorseColors(state){if(!state||state.phase!=="lobby"||!session||!state.your_horse_colors||horseColorsSyncedRoom===state.code)return state;const saved=loadLocalHorseColors();if(!saved.coat&&!saved.mane&&saved.markings==="plain"){horseColorsDraft={...state.your_horse_colors};horseColorsSyncedRoom=state.code;return state}horseColorsDraft={...saved};try{const next=await call("/api/horse-colors",{...session,horse_colors:saved});horseColorsSyncedRoom=state.code;horseColorsMessage="Your saved horse colors were applied to this room.";return next}catch(e){horseColorsSyncedRoom=state.code;horseColorsMessage=e.message;horseColorsDraft=cleanHorseColors(state.your_horse_colors);return state}}
@@ -337,100 +337,219 @@ const SILK_ZONES=[
   {key:"sleeves",points:[[250,42],[266,43],[276,53],[279,63],[270,76],[257,69],[251,58]],pattern:"jacket_pattern",second:"jacket_second"},
   {key:"trousers",points:[[211,68],[245,68],[256,79],[256,94],[249,113],[240,125],[229,111],[216,100],[207,86]],excludeSaddle:true}
 ];
-const silkProfiles=new WeakMap();
 function silkRgb(id){const h=SILKS_PALETTE[(Number(id)||1)-1]?.hex||"#777777";return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
 function silkPoint(poly,x,y){let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside}return inside}
-function silkSourceProfile(img){
-  let cached=silkProfiles.get(img);if(cached)return cached;
-  const c=document.createElement("canvas");c.width=img.naturalWidth||400;c.height=img.naturalHeight||250;
-  const ctx=c.getContext("2d",{willReadFrequently:true});
-  try{
-    ctx.drawImage(img,0,0,c.width,c.height);const data=ctx.getImageData(0,0,c.width,c.height).data;
-    cached=SILK_ZONES.map(zone=>{
-      const counts=new Map(),points=zone.points,xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
-      for(let y=Math.max(0,Math.floor(Math.min(...ys)));y<Math.min(c.height,Math.ceil(Math.max(...ys)));y+=2)
-        for(let x=Math.max(0,Math.floor(Math.min(...xs)));x<Math.min(c.width,Math.ceil(Math.max(...xs)));x+=2){
-          if(!silkPoint(points,x,y)||(zone.excludeSaddle&&x<226&&y>82))continue;
-          const at=(y*c.width+x)*4;if(data[at+3]<110)continue;
-          const q=[data[at],data[at+1],data[at+2]].map(v=>Math.round(v/24)*24),key=q.join(",");counts.set(key,(counts.get(key)||0)+1)
-        }
-      const ranked=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,12),bins=ranked.map(([k])=>k.split(",").map(Number)),main=bins[0]||[100,100,100],luma=main[0]*.2126+main[1]*.7152+main[2]*.0722,limit=luma<55?100:85,colors=bins.filter(c=>Math.hypot(c[0]-main[0],c[1]-main[1],c[2]-main[2])<=limit).slice(0,8);
-      return {colors,luma}
-    });silkProfiles.set(img,cached);return cached
-  }catch(e){return null}
-}
 function silkPatternChoice(p,u,v){if(!p)return false;if(p===1)return (u*8%1)<.34;if(p===2)return (v*6%1)<.42;if(p===3)return u<.5;if(p===4)return v<.5;if(p===5)return (u<.5)===(v<.5);if(p===6)return Math.abs(u-.5)<.16||Math.abs(v-.5)<.14;if(p===7)return Math.abs(u-v)<.17;if(p===8)return Math.abs(((u*4)%1)-.5)+Math.abs(((v*4)%1)-.5)<.34;if(p===9)return (Math.floor(u*4)+Math.floor(v*4))%2===0;return false}
-const silkFrameCanvases=new WeakMap();
-function recolorSilks(img,canvas,silks){
-  if(!img?.complete||!img.naturalWidth||!silks)return;
-  const now=performance.now();if(now-(Number(canvas.dataset.drawAt)||0)<100)return;canvas.dataset.drawAt=String(now);
-  const w=img.naturalWidth,h=img.naturalHeight;let sourceCanvas=silkFrameCanvases.get(img);
-  if(!sourceCanvas){sourceCanvas=document.createElement("canvas");sourceCanvas.width=w;sourceCanvas.height=h;silkFrameCanvases.set(img,sourceCanvas)}
-  const readCtx=sourceCanvas.getContext("2d",{willReadFrequently:true}),outCtx=canvas.getContext("2d",{willReadFrequently:true});
-  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-  try{
-    readCtx.clearRect(0,0,w,h);readCtx.drawImage(img,0,0,w,h);
-    const source=readCtx.getImageData(0,0,w,h),src=source.data,out=outCtx.createImageData(w,h),pixels=out.data,profiles=silkSourceProfile(img);if(!profiles)return;
-    for(let z=0;z<SILK_ZONES.length;z++){
-      const zone=SILK_ZONES[z],poly=zone.points,profile=profiles[z],srcs=profile.colors;if(!srcs.length)continue;
-      const main=silkRgb(zone.key==="sleeves"?silks.sleeves:silks[zone.key]),secondId=silks[zone.second],lumaMain=.2126*main[0]+.7152*main[1]+.0722*main[2],second=secondId?silkRgb(secondId):Array(3).fill(lumaMain<140?245:24),pattern=Number(silks[zone.pattern])||0;
-      let minX=400,maxX=0,minY=250,maxY=0;for(const [x,y] of poly){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
-      for(let y=Math.max(0,minY);y<Math.min(h,maxY);y++)for(let x=Math.max(0,minX);x<Math.min(w,maxX);x++){
-        if(!silkPoint(poly,x,y)||(zone.excludeSaddle&&x<226&&y>82))continue;
-        const at=(y*w+x)*4,alpha=src[at+3];if(alpha<110)continue;const r=src[at],g=src[at+1],b=src[at+2];let d=Infinity;
-        for(const c of srcs)d=Math.min(d,Math.hypot(r-c[0],g-c[1],b-c[2]));if(d>(profile.luma<55?92:82))continue;
-        const u=(x-minX)/Math.max(1,maxX-minX),v=(y-minY)/Math.max(1,maxY-minY),target=pattern&&silkPatternChoice(pattern,u,v)?second:main,luma=r*.2126+g*.7152+b*.0722,factor=Math.max(.65,Math.min(1.35,.55+.85*(luma/Math.max(40,profile.luma))));
-        pixels[at]=Math.min(255,target[0]*factor);pixels[at+1]=Math.min(255,target[1]*factor);pixels[at+2]=Math.min(255,target[2]*factor);pixels[at+3]=alpha
-      }
-    }
-    outCtx.clearRect(0,0,w,h);outCtx.putImageData(out,0,0);canvas.dataset.ready="1";canvas.style.display="block"
-  }catch(e){canvas.style.display="none"}
-}
+const HORSE_COLOR_PRESETS=[
+{id:"bay",name:"Bay",coat:"#7b4a2a",mane:"#1d1310"},
+{id:"dark-bay",name:"Dark bay",coat:"#4a2a1a",mane:"#120b08"},
+{id:"chestnut",name:"Chestnut / sorrel",coat:"#a8532e",mane:"#6b3520"},
+{id:"brown",name:"Brown",coat:"#5c3d2e",mane:"#20160f"},
+{id:"black",name:"Black",coat:"#1d1c20",mane:"#0d0d10"},
+{id:"grey",name:"Grey",coat:"#a9abae",mane:"#5b5e62"},
+{id:"palomino",name:"Palomino",coat:"#d9a84e",mane:"#f3e6c2"},
+{id:"buckskin",name:"Buckskin",coat:"#b9854a",mane:"#2b1e15"},
+{id:"cremello",name:"Cremello (white)",coat:"#efe9dd",mane:"#e6dccb"},
+{id:"dapple-grey",name:"Dapple grey",coat:"#b8bcc0",mane:"#4a4d52",markings:"dapple",markings_color:"#ffffff"},
+{id:"appaloosa",name:"Appaloosa (spots)",coat:"#e9e4da",mane:"#2b2019",markings:"spots",markings_color:"#2d2019"},
+{id:"pinto",name:"Pinto",coat:"#f1eee8",mane:"#3b2a1f",markings:"pinto",markings_color:"#6b4226"},
+{id:"roan",name:"Strawberry roan",coat:"#a2573a",mane:"#2e1d15",markings:"roan",markings_color:"#f2f2f2"}
+];
+function horseColorPresetOptions(){return HORSE_COLOR_PRESETS.map(p=>`<option value="${p.id}">${p.name}</option>`).join("")}
+function applyHorseColorPreset(el){const p=HORSE_COLOR_PRESETS.find(x=>x.id===el.value);el.value="";if(!p||!horseColorsDraft)return;Object.assign(horseColorsDraft,{coat:p.coat,mane:p.mane,markings:p.markings||"plain",markings_color:p.markings_color||"#f5f5f5"});const status=$("#horseColorsStatus");if(status)status.textContent="Unsaved changes. Save to share them in this room.";syncHorseColorsEditor();startHorseColorPreviewLoop()}
 const HORSE_COLOR_ZONES=[
   {key:"coat",polys:[[[75,91],[111,73],[151,69],[180,72],[205,69],[232,59],[256,48],[284,43],[311,37],[341,30],[371,35],[393,52],[399,70],[385,87],[365,99],[338,110],[309,121],[282,135],[257,148],[234,159],[211,152],[190,143],[169,142],[150,154],[130,165],[106,165],[87,151],[75,128]]]},
   {key:"mane",polys:[[[24,111],[52,94],[80,78],[108,68],[101,93],[78,112],[51,127],[27,139]],[[272,46],[290,36],[314,29],[342,27],[367,32],[387,42],[365,41],[343,38],[321,42],[298,50],[282,55]]]}
 ];
-const horseColorProfiles=new WeakMap(),horseFrameCanvases=new WeakMap(),horseExclusionMasks=new WeakMap();
-function horseColorProfile(img){let cached=horseColorProfiles.get(img);if(cached)return cached;const w=img.naturalWidth||400,h=img.naturalHeight||250,c=document.createElement("canvas");c.width=w;c.height=h;const ctx=c.getContext("2d",{willReadFrequently:true});try{ctx.drawImage(img,0,0,w,h);const data=ctx.getImageData(0,0,w,h).data,excluded=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if((x>=157&&x<=228&&y>=78&&y<=153)||SILK_ZONES.some(z=>silkPoint(z.points,x,y)))excluded[y*w+x]=1;horseExclusionMasks.set(img,excluded);cached=HORSE_COLOR_ZONES.map(zone=>{const counts=new Map();for(const poly of zone.polys){const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);for(let y=Math.max(0,Math.floor(Math.min(...ys)));y<Math.min(h,Math.ceil(Math.max(...ys)));y+=2)for(let x=Math.max(0,Math.floor(Math.min(...xs)));x<Math.min(w,Math.ceil(Math.max(...xs)));x+=2){if(!silkPoint(poly,x,y)||excluded[y*w+x])continue;const at=(y*w+x)*4;if(data[at+3]<110)continue;const q=[data[at],data[at+1],data[at+2]].map(v=>Math.round(v/20)*20),key=q.join(",");counts.set(key,(counts.get(key)||0)+1)}}const ranked=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,16),bins=ranked.map(([k])=>k.split(",").map(Number)),main=bins[0]||[120,80,50],luma=main[0]*.2126+main[1]*.7152+main[2]*.0722,limit=zone.key==="mane"?72:96,colors=bins.filter(c=>Math.hypot(c[0]-main[0],c[1]-main[1],c[2]-main[2])<=limit).slice(0,10);return {colors,luma}});horseColorProfiles.set(img,cached);return cached}catch(e){return null}}
 function markingNoise(x,y){const n=Math.sin(x*127.1+y*311.7+19.19)*43758.5453;return n-Math.floor(n)}
 const horseMarkingCells=new Map();
 function horseMarkingAt(x,y,mode){let sx,sy,threshold;if(mode==="roan"){sx=3;sy=3;threshold=.78}else if(mode==="spots"){sx=28;sy=23;threshold=.48}else if(mode==="dapple"){sx=24;sy=21;threshold=.32}else if(mode==="pinto"){sx=67;sy=48;threshold=.62}else return false;const cx=Math.floor(x/sx),cy=Math.floor(y/sy),key=mode+":"+cx+":"+cy;let cell=horseMarkingCells.get(key);if(!cell){const active=markingNoise(cx+(mode==="pinto"?29:0),cy+(mode==="pinto"?43:0))>threshold;if(mode==="roan")cell={active};else{const ox=(mode==="pinto"?11:4)+markingNoise(cx+17,cy+31)*(sx-(mode==="pinto"?22:8)),oy=(mode==="pinto"?9:4)+markingNoise(cx+61,cy+7)*(sy-(mode==="pinto"?18:8)),r=mode==="spots"?4.2+markingNoise(cx+5,cy+9)*2.5:mode==="dapple"?6+markingNoise(cx+13,cy+71)*3:14+markingNoise(cx+5,cy+9)*8;cell={active,cx:sx*cx+ox,cy:sy*cy+oy,r}}if(horseMarkingCells.size>12000)horseMarkingCells.clear();horseMarkingCells.set(key,cell)}if(!cell.active)return false;if(mode==="roan")return true;if(mode==="spots"||mode==="dapple")return ((x-cell.cx)**2/(cell.r*cell.r)+(y-cell.cy)**2/((cell.r*.78)**2)<1);const dx=(x-cell.cx)/cell.r,dy=(y-cell.cy)/(cell.r*.72),edge=1+.13*Math.sin(x*.31+y*.17);return dx*dx+dy*dy<edge}
-function recolorHorse(img,canvas,colors){
-  if(!img?.complete||!img.naturalWidth||!colors)return;
-  const now=performance.now();if(now-(Number(canvas.dataset.drawAt)||0)<35)return;canvas.dataset.drawAt=String(now);
-  const w=img.naturalWidth,h=img.naturalHeight;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-  let frame=horseFrameCanvases.get(img);if(!frame){frame=document.createElement("canvas");frame.width=w;frame.height=h;horseFrameCanvases.set(img,frame)}
-  const read=frame.getContext("2d",{willReadFrequently:true}),outCtx=canvas.getContext("2d");
-  try{
-    read.clearRect(0,0,w,h);read.drawImage(img,0,0,w,h);
-    const src=read.getImageData(0,0,w,h).data,out=outCtx.createImageData(w,h),dst=out.data,profiles=horseColorProfile(img),excluded=horseExclusionMasks.get(img);
-    if(!profiles)return;
-    for(let i=0;i<HORSE_COLOR_ZONES.length;i++){
-      const zone=HORSE_COLOR_ZONES[i],targetHex=colors[zone.key],markMode=colors.markings||"plain";
-      if(!targetHex&&!(zone.key==="coat"&&markMode!=="plain"))continue;
-      const target=targetHex?[1,3,5].map(k=>parseInt(targetHex.slice(k,k+2),16)):null,profile=profiles[i],markColor=[1,3,5].map(k=>parseInt((colors.markings_color||"#f5f5f5").slice(k,k+2),16));
-      if(!profile?.colors?.length)continue;
-      for(const poly of zone.polys){
-        const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),minX=Math.max(0,Math.floor(Math.min(...xs))),maxX=Math.min(w,Math.ceil(Math.max(...xs))),minY=Math.max(0,Math.floor(Math.min(...ys))),maxY=Math.min(h,Math.ceil(Math.max(...ys)));
-        for(let y=minY;y<maxY;y++)for(let x=minX;x<maxX;x++){
-          if(!silkPoint(poly,x,y)||excluded?.[y*w+x])continue;
-          const at=(y*w+x)*4,a=src[at+3];if(a<110)continue;
-          const r=src[at],g=src[at+1],b=src[at+2];let d=Infinity;
-          for(const c of profile.colors)d=Math.min(d,Math.hypot(r-c[0],g-c[1],b-c[2]));
-          if(d>(profile.luma<55?108:104))continue;
-          const marked=zone.key==="coat"&&markMode!=="plain"&&horseMarkingAt(x,y,markMode);
-          if(!target&&!marked)continue;
-          const luma=r*.2126+g*.7152+b*.0722,factor=Math.max(.52,Math.min(1.42,.48+.9*(luma/Math.max(35,profile.luma)))),base=target?target.map(v=>v*factor):[r,g,b];
-          const mix=marked?(markMode==="dapple"?.52:1):0,paint=base.map((v,k)=>v*(1-mix)+markColor[k]*mix);
-          dst[at]=Math.min(255,paint[0]);dst[at+1]=Math.min(255,paint[1]);dst[at+2]=Math.min(255,paint[2]);dst[at+3]=a;
-        }
+// ---- Horse sprite rendering ----
+// Every horse GIF is decoded once into its real animation frames. The coat, markings,
+// and jockey silks are then painted from the SAME decoded frame on the same clock, so the
+// recolored sprite always moves with its pose. The original <img> is hidden only while the
+// painted layer is on screen (it used to stay animating underneath, which caused the freeze).
+const GIF_STORE=new Map();
+function gifFrames(src){
+  let e=GIF_STORE.get(src);
+  if(!e){
+    e={gif:null,failed:false};GIF_STORE.set(src,e);
+    fetch(src).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.arrayBuffer()}).then(buf=>{e.gif=decodeGifFrames(new Uint8Array(buf))}).catch(()=>{e.failed=true});
+  }
+  return e.gif;
+}
+function gifLzw(data,minCode,count){
+  const out=new Uint8Array(count);let op=0;
+  const clear=1<<minCode,eoi=clear+1,prefix=new Int16Array(4096),suffix=new Uint8Array(4096),first=new Uint8Array(4096),len=new Uint16Array(4096);
+  for(let i=0;i<clear;i++){prefix[i]=-1;suffix[i]=i;first[i]=i;len[i]=1}
+  let size=minCode+1,mask=(1<<size)-1,next=eoi+1,prev=-1,buf=0,bits=0,ip=0;
+  while(op<count){
+    while(bits<size){if(ip>=data.length)return out;buf|=data[ip++]<<bits;bits+=8}
+    const code=buf&mask;buf>>>=size;bits-=size;
+    if(code===clear){size=minCode+1;mask=(1<<size)-1;next=eoi+1;prev=-1;continue}
+    if(code===eoi)break;
+    if(prev<0){if(code>=clear)break;out[op++]=code;prev=code;continue}
+    if(code>next)break;
+    const addFirst=code<next?first[code]:first[prev];
+    if(next<4096){prefix[next]=prev;suffix[next]=addFirst;first[next]=first[prev];len[next]=len[prev]+1;next++;if(next===(1<<size)&&size<12){size++;mask=(1<<size)-1}}
+    const n=len[code];let c=code;for(let k=n-1;k>=0;k--){out[op+k]=suffix[c];c=prefix[c]}
+    op+=n;prev=code;
+  }
+  return out;
+}
+function decodeGifFrames(d){
+  if(d[0]!==0x47||d[1]!==0x49||d[2]!==0x46)throw new Error("Not a GIF");
+  const u16=p=>d[p]|(d[p+1]<<8),W=u16(6),H=u16(8),gf=d[10];let p=13,gct=null;
+  if(gf&0x80){const n=2<<(gf&7);gct=d.subarray(p,p+3*n);p+=3*n}
+  const skip=()=>{while(p<d.length){const n=d[p++];if(!n)break;p+=n}};
+  const frames=[],delays=[];let canvas=new Uint8ClampedArray(W*H*4),snapshot=null,prevDisposal=0,prevRect=null,gce={delay:100,disposal:0,transparent:-1};
+  while(p<d.length){
+    const b=d[p++];
+    if(b===0x3B)break;
+    if(b===0x21){
+      const label=d[p++];
+      if(label===0xF9){const pk=d[p+1],cs=u16(p+2);gce={delay:cs<=1?100:cs*10,disposal:(pk>>2)&7,transparent:(pk&1)?d[p+4]:-1}}
+      skip();
+    }else if(b===0x2C){
+      const fx=u16(p),fy=u16(p+2),fw=u16(p+4),fh=u16(p+6),fl=d[p+8];p+=9;
+      let lct=null;if(fl&0x80){const n=2<<(fl&7);lct=d.subarray(p,p+3*n);p+=3*n}
+      const pal=lct||gct,minCode=d[p++];
+      const chunks=[];let total=0;while(p<d.length){const n=d[p++];if(!n)break;chunks.push(d.subarray(p,p+n));total+=n;p+=n}
+      const data=new Uint8Array(total);let o=0;for(const c of chunks){data.set(c,o);o+=c.length}
+      const idx=gifLzw(data,minCode,fw*fh);
+      // Apply the previous frame's disposal before drawing this one.
+      if(prevDisposal===2&&prevRect){for(let y=0;y<prevRect.h;y++){const s=((prevRect.y+y)*W+prevRect.x)*4;canvas.fill(0,s,s+prevRect.w*4)}}
+      else if(prevDisposal===3&&snapshot){canvas.set(snapshot)}
+      if(gce.disposal===3)snapshot=canvas.slice();
+      const rowOrder=[];
+      if(fl&0x40){for(const [s,st] of [[0,8],[4,8],[2,4],[1,2]])for(let y=s;y<fh;y+=st)rowOrder.push(y)}else for(let y=0;y<fh;y++)rowOrder.push(y);
+      for(let k=0;k<fw*fh;k++){
+        const ci=idx[k];if(ci===gce.transparent)continue;
+        const r=Math.floor(k/fw),c=k-r*fw,yy=fy+rowOrder[r],xx=fx+c;
+        if(xx>=W||yy>=H)continue;
+        const at=(yy*W+xx)*4,pi=ci*3;
+        canvas[at]=pal?pal[pi]:0;canvas[at+1]=pal?pal[pi+1]:0;canvas[at+2]=pal?pal[pi+2]:0;canvas[at+3]=255;
       }
+      frames.push(canvas.slice());delays.push(gce.delay);
+      prevDisposal=gce.disposal;prevRect={x:fx,y:fy,w:fw,h:fh};gce={delay:100,disposal:0,transparent:-1};
+    }else break;
+  }
+  if(!frames.length)throw new Error("GIF has no frames");
+  const cum=[];let t=0;for(const dl of delays){cum.push(t);t+=dl}
+  return {w:W,h:H,frames,delays,cum,total:t,prep:null};
+}
+function gifFrameIndex(gif,now){const t=now%gif.total;let i=0;while(i<gif.cum.length-1&&gif.cum[i+1]<=t)i++;return i}
+function hexRgb(h){return [1,3,5].map(k=>parseInt(h.slice(k,k+2),16))}
+function paletteProfile(data,list,w,quant,rank,max,limitOf,stride){
+  const counts=new Map();
+  for(const i of list){const x=i%w,y=(i-x)/w;if(x%stride||y%stride)continue;const at=i*4;if(data[at+3]<110)continue;const key=[data[at],data[at+1],data[at+2]].map(v=>Math.round(v/quant)*quant).join(",");counts.set(key,(counts.get(key)||0)+1)}
+  const bins=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,rank).map(([k])=>k.split(",").map(Number)),main=bins[0]||[120,80,50],luma=main[0]*.2126+main[1]*.7152+main[2]*.0722,limit=limitOf(luma);
+  return {colors:bins.filter(c=>Math.hypot(c[0]-main[0],c[1]-main[1],c[2]-main[2])<=limit).slice(0,max),luma};
+}
+// Pixel lists and color profiles for one GIF, computed once from its first frame.
+function horseGifPrep(gif){
+  if(gif.prep)return gif.prep;
+  const w=gif.w,h=gif.h,N=w*h,base=gif.frames[0];
+  const excluded=new Uint8Array(N);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if((x>=157&&x<=228&&y>=78&&y<=153)||SILK_ZONES.some(z=>silkPoint(z.points,x,y)))excluded[y*w+x]=1;
+  const horse=HORSE_COLOR_ZONES.map((zone,zi)=>{
+    const mark=new Uint8Array(N),list=[];
+    for(const poly of zone.polys){
+      const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);
+      for(let y=Math.max(0,Math.floor(Math.min(...ys)));y<Math.min(h,Math.ceil(Math.max(...ys)));y++)
+        for(let x=Math.max(0,Math.floor(Math.min(...xs)));x<Math.min(w,Math.ceil(Math.max(...xs)));x++){
+          const i=y*w+x;if(mark[i]||excluded[i]||!silkPoint(poly,x,y))continue;mark[i]=1;list.push(i)
+        }
     }
-    outCtx.clearRect(0,0,w,h);outCtx.putImageData(out,0,0);canvas.dataset.ready="1";canvas.style.display="block";
-  }catch(e){canvas.style.display="none"}
+    const limit=zone.key==="mane"?72:96;
+    return {list,profile:paletteProfile(base,list,w,20,16,10,()=>limit,2)};
+  });
+  const silk=SILK_ZONES.map(zone=>{
+    const poly=zone.points,list=[],xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    for(let y=Math.max(0,Math.floor(minY));y<Math.min(h,Math.ceil(maxY));y++)
+      for(let x=Math.max(0,Math.floor(minX));x<Math.min(w,Math.ceil(maxX));x++){
+        if(!silkPoint(poly,x,y)||(zone.excludeSaddle&&x<226&&y>82))continue;list.push(y*w+x)
+      }
+    return {list,minX,maxX,minY,maxY,profile:paletteProfile(base,list,w,24,12,8,l=>l<55?100:85,2)};
+  });
+  gif.prep={w,h,horse,silk,marks:{}};
+  return gif.prep;
+}
+function hasHorseColors(c){return !!c&&!!(c.coat||c.mane||(c.markings&&c.markings!=="plain"))}
+function horseColorKey(c){return [c.coat||"",c.mane||"",c.markings||"plain",c.markings_color||""].join("|")}
+function markMaskFor(prep,mode){
+  if(!prep.marks[mode]){const m=new Uint8Array(prep.w*prep.h);for(const i of prep.horse[0].list){const x=i%prep.w,y=(i-x)/prep.w;if(horseMarkingAt(x,y,mode))m[i]=1}prep.marks[mode]=m}
+  return prep.marks[mode];
+}
+function paintHorseFrame(prep,rgba,colors){
+  const out=new Uint8ClampedArray(rgba);
+  if(!hasHorseColors(colors))return out;
+  const markMode=colors.markings||"plain",markColor=hexRgb(colors.markings_color||"#f5f5f5"),marks=markMode!=="plain"?markMaskFor(prep,markMode):null;
+  HORSE_COLOR_ZONES.forEach((zone,zi)=>{
+    const targetHex=colors[zone.key],target=targetHex?hexRgb(targetHex):null,zoneData=prep.horse[zi],profile=zoneData.profile;
+    if(!target&&!(zi===0&&marks))return;
+    if(!profile.colors.length)return;
+    const thr=profile.luma<55?108:104;
+    for(const i of zoneData.list){
+      const at=i*4,a=rgba[at+3];if(a<110)continue;
+      const r=rgba[at],g=rgba[at+1],b=rgba[at+2];let d=Infinity;
+      for(const c of profile.colors)d=Math.min(d,Math.hypot(r-c[0],g-c[1],b-c[2]));
+      if(d>thr)continue;
+      const marked=zi===0&&!!marks&&marks[i]===1;
+      if(!target&&!marked)continue;
+      const luma=r*.2126+g*.7152+b*.0722,factor=Math.max(.52,Math.min(1.42,.48+.9*(luma/Math.max(35,profile.luma)))),base=target?target.map(v=>v*factor):[r,g,b];
+      const mix=marked?(markMode==="dapple"?.52:1):0;
+      for(let k=0;k<3;k++)out[at+k]=base[k]*(1-mix)+markColor[k]*mix;
+    }
+  });
+  return out;
+}
+function paintSilkFrame(prep,rgba,silks){
+  const out=new Uint8ClampedArray(prep.w*prep.h*4);
+  SILK_ZONES.forEach((zone,z)=>{
+    const sz=prep.silk[z],profile=sz.profile;if(!profile.colors.length)return;
+    const main=silkRgb(zone.key==="sleeves"?silks.sleeves:silks[zone.key]),secondId=silks[zone.second],lumaMain=.2126*main[0]+.7152*main[1]+.0722*main[2],second=secondId?silkRgb(secondId):Array(3).fill(lumaMain<140?245:24),pattern=Number(silks[zone.pattern])||0;
+    const thr=profile.luma<55?92:82;
+    for(const i of sz.list){
+      const at=i*4,alpha=rgba[at+3];if(alpha<110)continue;
+      const r=rgba[at],g=rgba[at+1],b=rgba[at+2];let d=Infinity;
+      for(const c of profile.colors)d=Math.min(d,Math.hypot(r-c[0],g-c[1],b-c[2]));
+      if(d>thr)continue;
+      const x=i%prep.w,y=(i-x)/prep.w,u=(x-sz.minX)/Math.max(1,sz.maxX-sz.minX),v=(y-sz.minY)/Math.max(1,sz.maxY-sz.minY);
+      const target=pattern&&silkPatternChoice(pattern,u,v)?second:main,luma=r*.2126+g*.7152+b*.0722,factor=Math.max(.65,Math.min(1.35,.55+.85*(luma/Math.max(40,profile.luma))));
+      out[at]=Math.min(255,target[0]*factor);out[at+1]=Math.min(255,target[1]*factor);out[at+2]=Math.min(255,target[2]*factor);out[at+3]=alpha;
+    }
+  });
+  return out;
+}
+// Paints the horse body (and silks) for the current GIF frame. Returns false when the plain <img> is shown instead.
+function paintHorseSprite(img,coat,silksCanvas,colors,silks){
+  const src=img?.getAttribute("src")||"",gif=src?gifFrames(src):null;
+  const custom=hasHorseColors(colors),wantSilks=!!silks&&!!silksCanvas;
+  if(!gif||!coat||(!custom&&!wantSilks)){
+    if(img){img.style.visibility="visible";img.style.opacity="1"}
+    if(coat)coat.style.display="none";
+    if(silksCanvas)silksCanvas.style.display="none";
+    return false;
+  }
+  const prep=horseGifPrep(gif),i=gifFrameIndex(gif,performance.now()),rgba=gif.frames[i];
+  if(coat.width!==gif.w||coat.height!==gif.h){coat.width=gif.w;coat.height=gif.h}
+  const ck=i+"|"+(custom?horseColorKey(colors):"plain");
+  if(coat.dataset.key!==ck){coat.getContext("2d").putImageData(new ImageData(paintHorseFrame(prep,rgba,custom?colors:null),gif.w,gif.h),0,0);coat.dataset.key=ck}
+  coat.dataset.ready="1";coat.style.display="block";
+  if(silksCanvas){
+    if(wantSilks){
+      if(silksCanvas.width!==gif.w||silksCanvas.height!==gif.h){silksCanvas.width=gif.w;silksCanvas.height=gif.h}
+      const sk=i+"|"+JSON.stringify(silks);
+      if(silksCanvas.dataset.key!==sk){silksCanvas.getContext("2d").putImageData(new ImageData(paintSilkFrame(prep,rgba,silks),gif.w,gif.h),0,0);silksCanvas.dataset.key=sk}
+      silksCanvas.dataset.ready="1";silksCanvas.style.display="block";
+    }else silksCanvas.style.display="none";
+  }
+  if(img){img.style.visibility="hidden"}
+  return true;
 }
 function vLayout(){if(!V)return;const sz=LAY.size/100,w=112*sz,hh=70*sz,top=180+hh*.37,maxGap=V.n>1?Math.max(3,(530-180-hh)/(V.n-1)):90,gap=Math.min(LAY.gap??autoGap(V.n),maxGap);
-  V.hs.forEach((hz,i)=>{const L=$("#L"+i),im=L.firstChild;L.style.top=(top+i*gap)+"px";L.style.setProperty("--power-left",`${-w-4}px`);L.style.setProperty("--power-top",`${-hh*.37-6}px`);L.style.setProperty("--power-width",`${w+8}px`);L.style.setProperty("--power-height",`${hh+12}px`);im.style.width=w+"px";im.style.height=hh+"px";im.style.top=(-hh*.37)+"px";const source=im.querySelector("img"),coat=im.querySelector(".horseColorCanvas"),silks=im.querySelector(".silksCanvas");const hasCustomCoat=!!(hz.horse_colors&&(hz.horse_colors.coat||hz.horse_colors.mane||hz.horse_colors.markings&&hz.horse_colors.markings!=="plain"));if(source){source.style.visibility="visible";source.style.opacity="1"}if(coat)coat.style.display=hasCustomCoat&&coat.dataset.ready?"block":"none";if(silks)silks.style.display=hz.silks&&silks.dataset.ready?"block":"none";
+  V.hs.forEach((hz,i)=>{const L=$("#L"+i),im=L.firstChild;L.style.top=(top+i*gap)+"px";L.style.setProperty("--power-left",`${-w-4}px`);L.style.setProperty("--power-top",`${-hh*.37-6}px`);L.style.setProperty("--power-width",`${w+8}px`);L.style.setProperty("--power-height",`${hh+12}px`);im.style.width=w+"px";im.style.height=hh+"px";im.style.top=(-hh*.37)+"px";
     const N=$("#N"+i),lh=Math.max(10,Math.min(17,gap+1));N.style.top=(top+i*gap+hh*.12)+"px";N.style.lineHeight=lh+"px";N.style.fontSize=(lh-4)+"px";N.style.display=LAY.names?"":"none"});vRender()}
 function vToggle(k){UI[k]=!UI[k];lsSet("frUi",UI);$(k==="rk"?"#rkp":"#trp").classList.toggle("on",UI[k]);$(k==="rk"?"#rkbtn":"#trbtn").classList.toggle("on",UI[k]);if(V){V.rkKey=null;vPanels()}}
 function toggleLiveBoard(){UI.boardHidden=!UI.boardHidden;lsSet("frUi",UI);const board=$("#rkb"),button=$("#boardbtn");if(board)board.classList.toggle("hidden",UI.boardHidden);if(button){button.textContent=UI.boardHidden?"📊 Show order":"📊 Live order";button.classList.toggle("on",!UI.boardHidden)}}
@@ -474,7 +593,7 @@ function vLoop(t){if(!V||!$("#view"))return;
   vRender();if(V.photoPending)captureFinishPhoto();if(Math.min(V.D,Math.floor(V.frame/FPS))!==V.shown||V.raceOver&&!V.shown||V.done)paintTable();
   if(!V.done)vraf=requestAnimationFrame(vLoop)}
 function captureFinishPhoto(){const v=V,view=$("#view"),canvas=$("#photoFinishCanvas"),panel=$("#photoFinishPanel");if(!v||!view||!canvas||!panel||!v.photoPending)return;const w=view.clientWidth,h=view.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);ctx.fillStyle="#4f8c3e";ctx.fillRect(0,0,w,h);const vr=view.getBoundingClientRect();
-  for(let i=0;i<v.n;i++){const lane=$("#L"+i),img=lane?.querySelector("img"),art=lane?.querySelector("canvas.silksCanvas");if(!lane)continue;const lr=lane.getBoundingClientRect(),y=lr.top-vr.top;ctx.fillStyle=i%2?"#6a9c4a":"#5e9342";ctx.fillRect(0,y, w, Math.max(34,lr.height));ctx.strokeStyle="#ffffff70";ctx.setLineDash([7,6]);ctx.beginPath();ctx.moveTo(0,y+Math.max(34,lr.height)-2);ctx.lineTo(w,y+Math.max(34,lr.height)-2);ctx.stroke();const coat=lane?.querySelector("canvas.horseColorCanvas");if(img?.complete){const ir=img.getBoundingClientRect();try{ctx.drawImage(img,ir.left-vr.left,ir.top-vr.top,ir.width,ir.height)}catch(e){}}if(coat?.dataset.ready){const cr=coat.getBoundingClientRect();try{ctx.drawImage(coat,cr.left-vr.left,cr.top-vr.top,cr.width,cr.height)}catch(e){}}if(art?.dataset.ready){const ar=art.getBoundingClientRect();try{ctx.drawImage(art,ar.left-vr.left,ar.top-vr.top,ar.width,ar.height)}catch(e){}}
+  for(let i=0;i<v.n;i++){const lane=$("#L"+i),img=lane?.querySelector("img"),art=lane?.querySelector("canvas.silksCanvas");if(!lane)continue;const lr=lane.getBoundingClientRect(),y=lr.top-vr.top;ctx.fillStyle=i%2?"#6a9c4a":"#5e9342";ctx.fillRect(0,y, w, Math.max(34,lr.height));ctx.strokeStyle="#ffffff70";ctx.setLineDash([7,6]);ctx.beginPath();ctx.moveTo(0,y+Math.max(34,lr.height)-2);ctx.lineTo(w,y+Math.max(34,lr.height)-2);ctx.stroke();const coat=lane?.querySelector("canvas.horseColorCanvas");if(img?.complete&&img.style.visibility!=="hidden"){const ir=img.getBoundingClientRect();try{ctx.drawImage(img,ir.left-vr.left,ir.top-vr.top,ir.width,ir.height)}catch(e){}}if(coat?.dataset.ready&&coat.style.display!=="none"){const cr=coat.getBoundingClientRect();try{ctx.drawImage(coat,cr.left-vr.left,cr.top-vr.top,cr.width,cr.height)}catch(e){}}if(art?.dataset.ready&&art.style.display!=="none"){const ar=art.getBoundingClientRect();try{ctx.drawImage(art,ar.left-vr.left,ar.top-vr.top,ar.width,ar.height)}catch(e){}}
     ctx.setLineDash([]);ctx.font="bold 11px Arial";ctx.lineWidth=3;ctx.strokeStyle="#102010";ctx.fillStyle="#fff";const name=v.hs[i]?.name||"Horse";ctx.strokeText(name,Math.max(4,w-ctx.measureText(name).width-8),Math.max(12,y+12));ctx.fillText(name,Math.max(4,w-ctx.measureText(name).width-8),Math.max(12,y+12))}
   const line=$("#world .fline");if(line){const r=line.getBoundingClientRect(),x=r.left-vr.left;for(let y=0;y<h;y+=14){ctx.fillStyle=(Math.floor(y/14)%2)?"#111":"#fff";ctx.fillRect(x,y,9,14)}}panel.style.display="block";v.photoPending=false}
 async function raceAgain(){if(!V?.done)return;await act("/api/next")}
@@ -492,7 +611,7 @@ function vRender(){const v=V,D=v.D,vw=$("#view").clientWidth,sw=Math.max(320,vw-
   if(v.lref==null||v.frame<=D*FPS+1)v.lref=lead;
   let x=pp.map(p=>sx+p-Math.max(0,v.lref-(sw-sx)));if(vw<=700){const lo=Math.min(...pp),span=Math.max(1,Math.max(...pp)-lo),spriteW=112*LAY.size/100,leftEdge=Math.min(vw-16,spriteW+6),rightEdge=Math.max(leftEdge,vw-6);x=pp.map(p=>leftEdge+(p-lo)/span*(rightEdge-leftEdge))}const rate=(D*5000-sw+50)/(D*FPS),off=rate*Math.max(0,Math.min(v.frame,D*FPS+2));
   $("#world").style.transform=`translateX(${-off+racePanX}px)`;document.querySelectorAll(".layer").forEach(l=>l.style.transform=`translateX(${-(off%TILE)+racePanX}px)`);
-  const lw=112*LAY.size/100;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),active=(v.powerEvents||[]).filter(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame),event=active.find(e=>e.power==="shield")||active[0],name=$("#N"+i),sprite=lane?.querySelector(".hsprite"),img=sprite?.querySelector("img"),coat=sprite?.querySelector(".horseColorCanvas"),canvas=sprite?.querySelector(".silksCanvas");lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);lane.classList.toggle("ai-power-active",!!event?.ai);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;name.style.left=(vw<=700?x[i]+off+4:x[i]+off-lw-4)+"px";if(img&&coat&&(horse.horse_colors?.coat||horse.horse_colors?.mane||horse.horse_colors?.markings&&horse.horse_colors.markings!=="plain")){recolorHorse(img,coat,horse.horse_colors);coat.style.display=coat.dataset.ready?"block":"none";img.style.visibility="visible";img.style.opacity="1"}else if(img){img.style.visibility="visible";img.style.opacity="1"}if(horse.silks&&img&&canvas){recolorSilks(img,canvas,horse.silks);canvas.style.display=canvas.dataset.ready?"block":"none"}});
+  const lw=112*LAY.size/100;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),active=(v.powerEvents||[]).filter(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame),event=active.find(e=>e.power==="shield")||active[0],name=$("#N"+i),sprite=lane?.querySelector(".hsprite"),img=sprite?.querySelector("img"),coat=sprite?.querySelector(".horseColorCanvas"),canvas=sprite?.querySelector(".silksCanvas");lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);lane.classList.toggle("ai-power-active",!!event?.ai);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;name.style.left=(vw<=700?x[i]+off+4:x[i]+off-lw-4)+"px";paintHorseSprite(img,coat,canvas,horse.horse_colors,horse.silks)});
   const lf=Math.max(0,Math.min(D,v.frame/FPS)),fn=Math.min(D,Math.floor(lf)+1);updateFurlongBadge(fn-1);
   $("#skd").textContent=lf.toFixed(2)+" f";$("#skb").style.width=(lf>=D?100:(lf%1)*100)+"%";$("#skb2").style.width=(lf/D*100)+"%";
   $("#vinfo").textContent=v.raceOver?"Race finished · "+D+"f":`Furlong ${fn} of ${D}${myHorse()?" · your horse: "+myHorse():""}`;
