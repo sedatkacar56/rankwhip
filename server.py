@@ -11,7 +11,40 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOCK = threading.Lock()
+class PriorityLock:
+    """Serialize shared game-state access while letting live power actions jump queued polls."""
+    def __init__(self):
+        self.condition = threading.Condition()
+        self.active = False
+        self.sequence = 0
+        self.waiters = []
+
+    def __enter__(self):
+        return self.acquire()
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.release()
+
+    def acquire(self, priority=0):
+        with self.condition:
+            self.sequence += 1
+            ticket = (int(priority), -self.sequence)
+            self.waiters.append(ticket)
+            while self.active or ticket != max(self.waiters):
+                self.condition.wait()
+            self.waiters.remove(ticket)
+            self.active = True
+        return True
+
+    def release(self):
+        with self.condition:
+            if not self.active:
+                raise RuntimeError("release unlocked PriorityLock")
+            self.active = False
+            self.condition.notify_all()
+
+
+LOCK = PriorityLock()
 try:
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai_pool.json"), encoding="utf8") as _f:
         AI_POOL = {int(k): v for k, v in json.load(_f).items()}
@@ -1366,8 +1399,11 @@ class H(BaseHTTPRequestHandler):
 
     def _api(self, path, d):
         try:
-            with LOCK:
+            LOCK.acquire(priority=100 if path == "/api/power" else 0)
+            try:
                 out = api(path, d)
+            finally:
+                LOCK.release()
             self._send(200, json.dumps(out))
         except Err as e:
             self._send(400, json.dumps(dict(error=str(e))))
