@@ -237,7 +237,6 @@ async function tick(){
   if(!session){draw();return}
   try{S=await call("/api/state?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token));handleRoomPokes(S,true);err=""}
   catch(e){err=e.message;if(/not found|not in this room/i.test(err)){session=null;S=null;save()}}
-  S=await syncSavedSilks(S);S=await syncSavedHorseColors(S);
   draw();
 }
 async function act(path,extra){try{S=await call(path,Object.assign({},session,extra||{}));err=""}catch(e){err=e.message}draw()}
@@ -581,7 +580,7 @@ function startView(R,key,rc){cancelAnimationFrame(vraf);const hs=lanes(R),n=hs.l
   racePanX=0;
   let h=`<div class="fline" style="left:${5000*D}px"></div><div class="sign" style="left:${5000*D+5}px;font-size:11px">END</div><div class="sign" style="left:${sx}px;font-size:11px">START</div>`;
   for(let f=1;f<D;f++)h+=`<div class="pole" style="left:${5000*f}px"></div><div class="sign" style="left:${5000*f}px">${f}f</div>`;
-  hs.forEach((hz,i)=>{h+=`<div class="vlane" id="L${i}" style="z-index:${i+1}"><div class="hsprite"><img src="assets/Horse${i+1}.gif"><canvas class="horseColorCanvas" aria-hidden="true"></canvas><canvas class="silksCanvas" aria-hidden="true"></canvas></div></div>`});
+  hs.forEach((hz,i)=>{h+=`<div class="vlane" id="L${i}" style="z-index:${i+1}"><div class="hsprite"><img src="assets/Horse${i+1}.gif" alt=""></div></div>`});
   hs.forEach((hz,i)=>{h+=`<div class="nl" id="N${i}" style="background:${hz.color}ee"><b>${hz.start_lane||i+1}</b>${silksBadge(hz.silks,true)}<i> ${esc(hz.name)}</i></div>`});
   $("#world").innerHTML=h;$("#world").style.width=(5000*D+$("#view").clientWidth)+"px";layoutPanels();layoutLiveBoard();
   V={key,hs,n,D,sx,rc:null,rcAt:0,replay:rc?rc.replay:0,pos:Array(n).fill(0),fin:Array(n).fill(null),frame:0,raceOver:false,done:false,finishLinePos:null,photoPending:false,lref:null,allFin:null,shown:-1,rk:"",rkKey:null,fnum:0,powerEvents:S?.power_events||[],powerSignature:JSON.stringify(S?.power_events||[])};
@@ -630,7 +629,7 @@ function vRender(){const v=V,D=v.D,viewW=$("#view").clientWidth,vw=viewW/(v.stag
   if(v.lref==null||v.frame<=D*FPS+1)v.lref=lead;
   let x=pp.map(p=>sx+p-Math.max(0,v.lref-(sw-sx)));if(viewW<=700||compactPhone){const lo=Math.min(...pp),span=Math.max(1,Math.max(...pp)-lo),spriteW=112*LAY.size/100,leftEdge=Math.min(vw-16,spriteW+6),rightEdge=Math.max(leftEdge,vw-6);x=pp.map(p=>leftEdge+(p-lo)/span*(rightEdge-leftEdge))}const rate=(D*5000-sw+50)/(D*FPS),off=rate*Math.max(0,Math.min(v.frame,D*FPS+2));
   $("#world").style.transform=`translateX(${-off+racePanX}px)`;document.querySelectorAll(".layer").forEach(l=>l.style.transform=`translateX(${-(off%TILE)+racePanX}px)`);
-  const lw=112*LAY.size/100;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),active=(v.powerEvents||[]).filter(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame),event=active.find(e=>e.power==="shield")||active[0],name=$("#N"+i),sprite=lane?.querySelector(".hsprite"),img=sprite?.querySelector("img"),coat=sprite?.querySelector(".horseColorCanvas"),canvas=sprite?.querySelector(".silksCanvas");lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);lane.classList.toggle("ai-power-active",!!event?.ai);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;name.style.left=((viewW<=700||compactPhone)?x[i]+off+4:x[i]+off-lw-4)+"px";paintHorseSprite(img,coat,canvas,horse.horse_colors,horse.silks)});
+  const lw=112*LAY.size/100;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),active=(v.powerEvents||[]).filter(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame),event=active.find(e=>e.power==="shield")||active[0],name=$("#N"+i);lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);lane.classList.toggle("ai-power-active",!!event?.ai);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;name.style.left=((viewW<=700||compactPhone)?x[i]+off+4:x[i]+off-lw-4)+"px"});
   const lf=Math.max(0,Math.min(D,v.frame/FPS)),fn=Math.min(D,Math.floor(lf)+1);updateFurlongBadge(fn-1);
   $("#skd").textContent=lf.toFixed(2)+" f";$("#skb").style.width=(lf>=D?100:(lf%1)*100)+"%";$("#skb2").style.width=(lf/D*100)+"%";
   $("#vinfo").textContent=v.raceOver?"Race finished · "+D+"f":`Furlong ${fn} of ${D}${myHorse()?" · your horse: "+myHorse():""}`;
@@ -728,7 +727,6 @@ function draw(){
       <input id="jockeySearch" type="search" placeholder="Search jockey name or stable" oninput="filterJockeyChoices(this.value)" ${S.your_jockey_choice?"":"disabled"} style="margin-top:8px">
       <select id="jockeyChoice" ${S.your_jockey_choice?"":"disabled"} onchange="saveJockey()"><option value="">Choose a jockey…</option>${(S.jockey_names||[]).map(j=>`<option value="${j.id}" ${j.name===S.your_jockey_choice?"selected":""}>${esc(j.name)} · ${j.stable?esc(j.stable):"stable not found"}${j.group?` (${esc(j.group)})`:""}${j.quality==="estimate"?" · estimate":j.quality==="snapshot"?" · saved snapshot":""}</option>`).join("")}</select>
       <span class="mut">${S.your_jockey_choice?"Selected jockey: "+esc(S.your_jockey_choice):"Leave unchecked for a random jockey."}</span>`:`<p class="mut">The selected jockey list is unavailable here; a random jockey will be used.</p>`}<div class="err" id="optErr"></div></div>`;
-    h+=silksDesignerMarkup();h+=horseColorsEditorMarkup();
     if(S.ai_field&&S.ai_field.length){
       const showAiTraining=!S.hide_ai_training;
       h+=`<div class="card"><h2>🤖 AI opponents in this race</h2><div class="scroll"><table><tr><th>Horse · training trend</th>${showAiTraining?[...Array(D)].map((_,i)=>`<th>${i+1}</th>`).join(""):""}</tr>${S.ai_field.map(z=>`<tr><td class="n"><span class="ai-profile-name">${esc(z.name)}</span>${z.plan?miniTrainingBars(z.plan):`<small class="mut">Training hidden</small>`}${z.real?`<br><small class="mut">${z.stable?esc(z.stable)+" · ":""}observed horse · estimated training</small>`:`<br><small class="mut">made-up horse and training</small>`}${z.category?`<br><small class="mut">${esc(z.category)}${z.race?` · Race #${esc(z.race)}`:""}${z.date?` · ${esc(z.date)}`:""}</small>`:""}</td>${z.plan?z.plan.map(v=>`<td>${v||"·"}</td>`).join(""):""}</tr>`).join("")}</table></div><p class="mut">${showAiTraining?"Green columns show the relative trend; furlong columns give exact training points.":"AI training plans are hidden by the host. The race still uses them for scoring."} Category and race come from the selected records; all included training values are estimates.</p></div>`;
@@ -773,7 +771,7 @@ function draw(){
       ${roomChatMarkup()}<div class="card" id="rnext" style="display:none">${S.host?(S.solo_mode?soloNextButtons():`<button onclick="act('/api/next')">🔁 Race again (same room)</button>`):`<span class="mut">The host can start another race in this room.</span>`}</div>`;
     pendingView=[R,key];
   }
-  h+=`<div class="err">${esc(err)}</div>`;a.innerHTML=h;syncSilksEditor();syncHorseColorsEditor();refreshRoomChat();if(S.phase==="lobby")previewPowerEffects();
+  h+=`<div class="err">${esc(err)}</div>`;a.innerHTML=h;refreshRoomChat();if(S.phase==="lobby")previewPowerEffects();
   if(pendingView){const p=pendingView;pendingView=null;startView(p[0],p[1],S.rc)}else{cancelAnimationFrame(vraf);V=null}
   applyRaceOnlyView();
   if(S.phase==="lobby")updTot();
@@ -781,7 +779,7 @@ function draw(){
 function loop(){if(session&&!document.hidden&&!powerPendingKind&&!quietPollInFlight)tickQuiet();setTimeout(loop,1500)}
 async function tickQuiet(){
   if(!session||quietPollInFlight||powerPendingKind)return;quietPollInFlight=true;
-  try{let n=await call("/api/state?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token));n=await syncSavedSilks(n);n=await syncSavedHorseColors(n);
+  try{let n=await call("/api/state?code="+encodeURIComponent(session.code)+"&token="+encodeURIComponent(session.token));
     const ae=document.activeElement,old=S;
     const interacting=ae&&["INPUT","SELECT","TEXTAREA"].includes(ae.tagName)&&old&&old.phase==="lobby"&&n.phase==="lobby"&&old.round===n.round&&old.distance===n.distance;
     if(!old||old.round!==n.round||old.distance!==n.distance||old.horse_mode!==n.horse_mode){horseSearchLoaded=false;horseMatches=[]}
