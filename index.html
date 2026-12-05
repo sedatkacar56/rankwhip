@@ -780,6 +780,9 @@ const REAL_SHEET="assets/horse-realistic-sheet.png",REAL_FRAMES=9,REAL_W=400,REA
 // frame is shown for a time matching how much the horse changes to the next one: the legs then move at an even speed.
 // 0 = skipped: frame 4 is the painted "flying gallop" (all legs stretched out in the air), a pose real horses never make.
 const REAL_FRAME_CHANGE=[36,29,36,0,22,16,14,19,22];
+// The drawn horse and jockey stay at one height; real (and classic) runners rise and fall twice per stride.
+// Pixels down per frame, the classic horse's back-line bounce started from this horse's airborne frame (4).
+const REAL_FRAME_BOB=[4,2,-4,-3,2,5,1,-4,-1];
 function realAnimation(ms){const name="hgallopReal";if(!SHEET_KEYFRAMES.has(name)){SHEET_KEYFRAMES.add(name);const tot=REAL_FRAME_CHANGE.reduce((a,b)=>a+b,0),N=REAL_FRAME_CHANGE.length;let at=0,k="";
     REAL_FRAME_CHANGE.forEach((d,i)=>{if(!d)return;k+=`${(at/tot*100).toFixed(2)}%{background-position:${(i/(N-1)*100).toFixed(3)}% 0;animation-timing-function:steps(1,end)}`;at+=d});
     k+=`100%{background-position:100% 0}`;const st=document.createElement("style");st.textContent=`@keyframes ${name}{${k}}`;document.head.appendChild(st)}return `${name} ${ms}ms infinite`}
@@ -840,8 +843,8 @@ function realSprite(number,silks,coat){const key=number+"|"+JSON.stringify(silks
   const p=(async()=>{const M=await realMaster(),sheet=document.createElement("canvas");sheet.width=REAL_W*REAL_FRAMES;sheet.height=REAL_H;const ctx=sheet.getContext("2d"),[clothHex,numHex]=REAL_CLOTHS[(number-1)%REAL_CLOTHS.length],cc=[1,3,5].map(i=>parseInt(clothHex.slice(i,i+2),16));
     for(let t=0;t<REAL_FRAMES;t++){const F=M[t],px=new Uint8ClampedArray(F.src);paintHorseCoat(px,REAL_W,F.coat,coat);paintJockeySilks(px,REAL_W,F.silk,silks);
       for(let i=0;i<F.cloth.length;i++){if(!F.cloth[i])continue;const k=i*4,sh=Math.max(.62,Math.min(1.04,(.299*F.src[k]+.587*F.src[k+1]+.114*F.src[k+2])/228));for(let j=0;j<3;j++)px[k+j]=Math.min(255,cc[j]*sh)}
-      ctx.putImageData(new ImageData(px,REAL_W,REAL_H),t*REAL_W,0);
-      const b=F.clothBox;if(b){const hgt=b.y1-b.y0,size=Math.round(hgt*.56);ctx.save();ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign="center";ctx.fillStyle=numHex;ctx.fillText(String(number),t*REAL_W+b.x0+(b.x1-b.x0)*.36,b.y0+hgt*.8);ctx.restore()}
+      const bob=REAL_FRAME_BOB[t]||0;ctx.putImageData(new ImageData(px,REAL_W,REAL_H),t*REAL_W,bob,0,Math.max(0,-bob),REAL_W,REAL_H-Math.abs(bob));
+      const b=F.clothBox;if(b){const hgt=b.y1-b.y0,size=Math.round(hgt*.56);ctx.save();ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign="center";ctx.fillStyle=numHex;ctx.fillText(String(number),t*REAL_W+b.x0+(b.x1-b.x0)*.36,b.y0+hgt*.8+bob);ctx.restore()}
       if(t%3===2)await new Promise(r=>setTimeout(r,0))}
     const url=await new Promise((res,rej)=>sheet.toBlob(b=>b?res(URL.createObjectURL(b)):rej(new Error("Could not build the horse picture")),"image/png"));
     return {url,frames:REAL_FRAMES,ms:REAL_MS,anim:realAnimation(REAL_MS),w:REAL_W,h:REAL_H,sheet}})();
