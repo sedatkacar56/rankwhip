@@ -384,7 +384,7 @@ function stopRacePan(e){if(!racePanDrag||e.pointerId!==racePanDrag.id)return;rac
 document.addEventListener("pointerup",stopRacePan);document.addEventListener("pointercancel",stopRacePan);
 // StableKing-style packing (measured on a StableKing race): each lane sits about 1/7 of a horse-height
 // (~13px) below the one above, so the whole field forms one tight pack under the upper rail.
-const LANE_STEP=.14,HORSE_MAX_H=124,laneHorseH=n=>Math.min(HORSE_MAX_H,n>1?392/((n-1)*LANE_STEP):HORSE_MAX_H)*(LAY.size/100),autoGap=n=>n<2?40:Math.max(6,Math.min(Math.round(laneHorseH(n)*LANE_STEP),Math.floor(392/(n-1))));
+const LANE_STEP=.14,HORSE_MAX_H=114,laneHorseH=n=>Math.min(HORSE_MAX_H,n>1?392/((n-1)*LANE_STEP):HORSE_MAX_H)*(LAY.size/100),autoGap=n=>n<2?40:Math.max(6,Math.min(Math.round(laneHorseH(n)*LANE_STEP),Math.floor(392/(n-1))));
 function lenTxt(L){if(L<.12)return "a nose";if(L<.2)return "a short head";if(L<.4)return "a neck";const q=Math.round(L*4)/4,w=Math.floor(q),fr=["","¼","½","¾"][Math.round((q-w)*4)];return (w||"")+fr+(q>1?" lengths":" length")}
 const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
 function lanes(R){const a=R.horses.slice();return a.sort((x,y)=>Number(x.start_lane||0)-Number(y.start_lane||0)||(x.ai-y.ai)||x.name.localeCompare(y.name))}
