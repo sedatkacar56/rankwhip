@@ -168,7 +168,32 @@ RACE_TRACK_LOOKS = ["classic", "bluegrass", "goldenpalms", "spasprings", "coralb
                     "silvermirage", "smokymountain", "olddominion", "riverboat", "palmetto",
                     "bigsky", "aloha", "baycolony", "greatlakes"]  # background looks; the running surface is the same on all
 RACE_TRACKS = set(RACE_TRACK_LOOKS) | {"random"}  # "random" picks a new look for every race
-RACE_GROUND_LOOKS = ["firm", "heavy"]  # the going shown under the horses; looks only, never changes scoring
+RACE_GROUND_LOOKS = ["hard", "firm", "good", "soft", "heavy", "dirt", "sand", "wetdirt"]  # the going shown under the horses; looks only, never changes scoring
+RACE_TRACK_GROUNDS = {
+    "classic": ["hard", "firm", "good", "soft", "heavy", "dirt", "sand", "wetdirt"],
+    "bluegrass": ["hard", "firm", "good", "soft", "heavy", "dirt", "wetdirt"],
+    "goldenpalms": ["hard", "firm", "good", "dirt"],
+    "spasprings": ["firm", "good", "soft", "dirt", "wetdirt"],
+    "coralbay": ["firm", "good", "soft", "dirt", "wetdirt"],
+    "chesapeake": ["good", "soft", "heavy", "dirt", "wetdirt"],
+    "lonestar": ["hard", "firm", "dirt"],
+    "magnolia": ["good", "soft", "heavy", "dirt", "wetdirt"],
+    "saguaro": ["hard", "firm", "dirt", "sand"],
+    "evergreen": ["good", "soft", "heavy", "wetdirt"],
+    "lakeshore": ["firm", "good", "soft", "dirt"],
+    "aspenridge": ["firm", "good", "dirt"],
+    "ozark": ["good", "soft", "dirt", "wetdirt"],
+    "hoosier": ["firm", "good", "soft", "dirt"],
+    "silvermirage": ["hard", "firm", "dirt", "sand"],
+    "smokymountain": ["good", "soft", "heavy"],
+    "olddominion": ["firm", "good", "soft", "heavy"],
+    "riverboat": ["good", "soft", "dirt", "wetdirt"],
+    "palmetto": ["firm", "good", "soft", "sand"],
+    "bigsky": ["hard", "firm", "dirt"],
+    "aloha": ["firm", "good", "soft", "sand"],
+    "baycolony": ["good", "soft", "heavy", "wetdirt"],
+    "greatlakes": ["firm", "good", "sand"],
+}  # grounds that suit each track; "random" picks from these
 RACE_GROUNDS = set(RACE_GROUND_LOOKS) | {"random"}
 HORSE_COAT_CHOICES = {
     "body": {"bay", "darkbay", "chestnut", "liver", "black", "grey", "dapple", "white",
@@ -1278,7 +1303,8 @@ def api(path, d):
         chosen_track = room.get("track", "classic")
         room["result"]["track"] = random.choice(RACE_TRACK_LOOKS) if chosen_track == "random" else chosen_track
         chosen_ground = room.get("ground", "firm")
-        room["result"]["ground"] = random.choice(RACE_GROUND_LOOKS) if chosen_ground == "random" else chosen_ground
+        room["result"]["ground"] = (random.choice(RACE_TRACK_GROUNDS.get(room["result"]["track"], RACE_GROUND_LOOKS))
+                                    if chosen_ground == "random" else chosen_ground)
         # Give every runner a unique, shared starting lane for this race.  This
         # changes only its top-to-bottom track position, never race scoring.
         lane_order = list(range(1, len(room["result"]["horses"]) + 1))

@@ -110,6 +110,9 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 #raceStage{position:relative;width:100%;height:728px}
 .layer{position:absolute;left:0;width:calc(100% + 2600px);background-repeat:repeat-x;background-position:0 0;will-change:transform}
 #world{position:absolute;left:0;top:0;height:100%;will-change:transform;z-index:1}
+#hoofs{position:absolute;inset:0;z-index:0;pointer-events:none}#hoofs i{position:absolute;display:block;border-radius:50%;pointer-events:none}
+#hoofs .clod{border-radius:40% 55% 45% 50%;animation:clodfly .55s ease-out forwards}
+@keyframes clodfly{0%{transform:translate(0,0)}55%{transform:translate(calc(var(--dx)*.6),var(--dy))}100%{transform:translate(var(--dx),calc(var(--dy)*-.2));opacity:0}}
 .pole{position:absolute;top:250px;height:280px;width:2px;background:#ffffff55}
 .sign{position:absolute;top:24px;width:50px;height:50px;background:url(assets/track/mr.png);font:bold 14px Arial,sans-serif;color:#000;text-align:center;padding-top:14px;margin-left:-25px}
 .fline{position:absolute;top:250px;height:280px;width:10px;background:repeating-linear-gradient(#fff 0 10px,#111 10px 20px)}
@@ -410,8 +413,25 @@ function showTrackTitle(look){const st=$("#raceStage")||$("#view");if(!st)return
 function showTrackBadge(look){const st=$("#raceStage")||$("#view");if(!st)return;st.querySelector(".track-badge")?.remove();if(!look.state)return;const el=document.createElement("div");el.className="track-badge";el.innerHTML=`<div class="us-map"></div><div><b>${esc(look.name)}</b><span>${esc(look.place||"")}</span></div>`;st.appendChild(el);fillUsMap(el.querySelector(".us-map"),look.state)}
 function setRaceTrack(){act("/api/settings",{distance:S.distance,ai:+($("#ai")?.value??S.ai),track:$("#raceTrack").value})}
 // Race ground (the going): one 2518x358 picture covering stage rows 250-608 in place of strips 4-6.
-const RACE_GROUNDS={firm:{name:"Firm",img:"assets/backgrounds/ground-firm.jpg"},heavy:{name:"Heavy",img:"assets/backgrounds/ground-heavy.jpg"}};
-function groundOptionsMarkup(cur){return Object.entries(RACE_GROUNDS).map(([k,g])=>`<option value="${k}" ${k===cur?"selected":""}>${esc(g.name)}</option>`).join("")+`<option value="random" ${cur==="random"?"selected":""}>🎲 Random ground every race</option>`}
+const RACE_GROUNDS={hard:{name:"Hard",img:"assets/backgrounds/ground-hard.jpg",print:"rgba(90,80,40,.22)",rim:"rgba(170,160,100,.18)",clod:"#8a9a4a",clods:0.1},
+  firm:{name:"Firm",img:"assets/backgrounds/ground-firm.jpg",print:"rgba(70,58,28,.38)",rim:"rgba(150,140,90,.25)",clod:"#6b8f3a",clods:0.25},
+  good:{name:"Good",img:"assets/backgrounds/ground-good.jpg",print:"rgba(60,48,24,.45)",rim:"rgba(130,120,80,.3)",clod:"#5d7f34",clods:0.35},
+  soft:{name:"Soft",img:"assets/backgrounds/ground-soft.jpg",print:"rgba(45,32,18,.65)",rim:"rgba(120,100,70,.45)",clod:"#55452c",clods:0.6},
+  heavy:{name:"Heavy",img:"assets/backgrounds/ground-heavy.jpg",print:"rgba(28,18,10,.85)",rim:"rgba(120,95,70,.55)",clod:"#4a3624",clods:0.8},
+  dirt:{name:"Dirt",img:"assets/backgrounds/ground-dirt.jpg",print:"rgba(70,38,18,.6)",rim:"rgba(200,140,90,.4)",clod:"#8a5a35",clods:0.7},
+  sand:{name:"Sand",img:"assets/backgrounds/ground-sand.jpg",print:"rgba(120,92,55,.5)",rim:"rgba(240,215,165,.45)",clod:"#c9a877",clods:0.6},
+  wetdirt:{name:"Wet dirt",img:"assets/backgrounds/ground-wetdirt.jpg",print:"rgba(35,18,8,.85)",rim:"rgba(110,68,42,.5)",clod:"#5a3a24",clods:0.9}};
+// Hoof prints stamped into the race world as each horse runs (they stay on the ground and scroll away behind),
+// plus clods kicked up from the hooves. Looks only; capped so phones stay fast.
+const HOOF_MAX=420;
+function hoofMarks(v,x,off,lw){const g=RACE_GROUNDS[v.ground];const box=$("#hoofs");if(!g||!box||!v.spriteW)return;const hh=v.spriteW/1.6,fz=v.fz||1,step=Math.max(6,lw*.3);
+  v.hoofLast=v.hoofLast||[];v.hoofQ=v.hoofQ||[];
+  v.hs.forEach((_,i)=>{const L=$("#L"+i);if(!L)return;const wx=x[i]+off,last=v.hoofLast[i];if(last==null||wx<last){v.hoofLast[i]=wx;return}if(wx-last<step)return;
+    v.hoofLast[i]=wx;const k=(v.hoofN=(v.hoofN||0)+1),fy=parseFloat(L.style.top)+hh*.13+hh*.42*fz,hind=k%2,px=wx-lw*(hind?.72:.3)+(Math.random()-.5)*4,py=fy-hh*.02+(Math.random()-.5)*hh*.05,pw=hh*.2*fz*(.75+Math.random()*.5),ph=pw*(.34+Math.random()*.16);
+    const m=document.createElement("i");m.className="hoof";m.style.cssText=`left:${px.toFixed(1)}px;top:${py.toFixed(1)}px;width:${pw.toFixed(1)}px;height:${ph.toFixed(1)}px;transform:rotate(${((Math.random()-.5)*16).toFixed(0)}deg);opacity:${(.6+Math.random()*.4).toFixed(2)};background:radial-gradient(${g.print} 38%,${g.rim} 52%,transparent 70%)`;box.appendChild(m);v.hoofQ.push(m);
+    while(v.hoofQ.length>HOOF_MAX)v.hoofQ.shift().remove();
+    if(Math.random()<g.clods){const c=document.createElement("i"),sz=(3+Math.random()*4)*fz*hh/70;c.className="clod";c.style.cssText=`left:${px.toFixed(1)}px;top:${(py-ph).toFixed(1)}px;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;background:${g.clod};--dx:${(-10-Math.random()*26)*fz}px;--dy:${(-8-Math.random()*16)*fz}px`;box.appendChild(c);setTimeout(()=>c.remove(),560)}})}
+function groundOptionsMarkup(cur){return Object.entries(RACE_GROUNDS).map(([k,g])=>`<option value="${k}" ${k===cur?"selected":""}>${esc(g.name)}</option>`).join("")+`<option value="random" ${cur==="random"?"selected":""}>🎲 Random ground that suits the track</option>`}
 function setRaceGround(){act("/api/settings",{distance:S.distance,ai:+($("#ai")?.value??S.ai),ground:$("#raceGround").value})}
 function viewHtml(R){let y=0;const look=TRACK_LOOKS[R?.track]||TRACK_LOOKS[S?.track]||TRACK_LOOKS.classic,ls=LAYERS.map((hh,k)=>{let s="";const gr=RACE_GROUNDS[R?.ground||"firm"];if(look.top&&k<3){if(k===0)s=`<div class="layer" style="top:0;height:250px;background-image:url(${look.top});background-size:${TILE}px 250px"></div>`}else if(gr&&k>=3&&k<6){if(k===3)s=`<div class="layer" style="top:${y}px;height:358px;background-image:url(${gr.img});background-size:${TILE}px 358px"></div>`}else s=`<div class="layer" style="top:${y}px;height:${hh}px;background-image:url(assets/track/${k+1}.jpg)"></div>`;y+=hh;return s}).join("");
   const host=S&&S.host;
@@ -787,12 +807,12 @@ function placeMobilePowerbar(){const bar=$("#powerbar"),view=$("#view");if(!bar|
 window.addEventListener("resize",()=>{layoutPanels();layoutLiveBoard();placeMobilePowerbar();fitRaceOnlyStage();if(V)vLayout()});
 function startView(R,key,rc){cancelAnimationFrame(vraf);const hs=lanes(R),n=hs.length,D=R.distance,sx=132;
   racePanX=0;
-  let h=`<div class="fline" style="left:${5000*D}px"></div><div class="sign" style="left:${5000*D+5}px;font-size:11px">END</div><div class="sign" style="left:${sx}px;font-size:11px">START</div>`;
+  let h=`<div id="hoofs"></div><div class="fline" style="left:${5000*D}px"></div><div class="sign" style="left:${5000*D+5}px;font-size:11px">END</div><div class="sign" style="left:${sx}px;font-size:11px">START</div>`;
   for(let f=1;f<D;f++)h+=`<div class="pole" style="left:${5000*f}px"></div><div class="sign" style="left:${5000*f}px">${f}f</div>`;
   hs.forEach((hz,i)=>{h+=`<div class="vlane" id="L${i}" style="z-index:${i+1}"><div class="hsprite"><img src="assets/Horse${i+1}.gif" alt=""></div></div>`});
   hs.forEach((hz,i)=>{h+=`<div class="nl" id="N${i}" style="background:${hz.color}ee"><b>${hz.start_lane||i+1}</b><i> ${esc(hz.name)}</i></div>`});
   $("#world").innerHTML=h;{const photo0=$("#photoFinishPanel");if(photo0)photo0.style.display="none"}$("#world").style.width=(5000*D+$("#view").clientWidth)+"px";layoutPanels();layoutLiveBoard();
-  V={key,hs,n,D,sx,rc:null,rcAt:0,replay:rc?rc.replay:0,pos:Array(n).fill(0),fin:Array(n).fill(null),frame:0,raceOver:false,done:false,finishLinePos:null,photoPending:false,lref:null,allFin:null,shown:-1,rk:"",rkKey:null,fnum:0,powerEvents:S?.power_events||[],powerSignature:JSON.stringify(S?.power_events||[])};
+  V={key,hs,n,D,sx,ground:R?.ground||"firm",rc:null,rcAt:0,replay:rc?rc.replay:0,pos:Array(n).fill(0),fin:Array(n).fill(null),frame:0,raceOver:false,done:false,finishLinePos:null,photoPending:false,lref:null,allFin:null,shown:-1,rk:"",rkKey:null,fnum:0,powerEvents:S?.power_events||[],powerSignature:JSON.stringify(S?.power_events||[])};
   const mine=hs.find(z=>z.plan);
   const shownT=hs.filter(z=>z.plan);
   $("#trp").innerHTML=`<div class="trh"><b>Trainings</b> <span class="mut">(your training and AI plans the host has chosen to show; other players stay secret)</span><button onclick="event.stopPropagation();vToggle('tr')" aria-label="Hide trainings">Hide</button></div>`+(shownT.length?`<table><tr><th></th>${[...Array(D)].map((_,f)=>`<th data-f="${f}">${f+1}</th>`).join("")}<th>Σ</th></tr>${shownT.map(z=>`<tr><td class="nm"><span class="bd" style="background:${z.color}">${z.start_lane||hs.indexOf(z)+1}</span> ${esc(z.name)}${z.ai?miniTrainingBars(z.plan):""}${z.ai&&z.stable?`<br><small class="mut">${esc(z.stable)}${z.real?" · real, estimated":""}</small>`:""}</td>${z.plan.map((v,f)=>`<td data-f="${f}">${v||"·"}</td>`).join("")}<td><b>${z.plan.reduce((x,y)=>x+y,0)}</b></td></tr>`).join("")}</table>`:`<div style="padding:8px 10px">No visible trainings.</div>`);
@@ -842,7 +862,7 @@ function vRender(){const v=V,D=v.D,viewW=$("#view").clientWidth,vw=viewW/(v.stag
   if(v.lref==null||v.frame<=D*FPS+1)v.lref=lead;
   let x=pp.map(p=>sx+p-Math.max(0,v.lref-(sw-sx)));const rate=(D*5000-sw+50)/(D*FPS),off=rate*Math.max(0,Math.min(v.frame,D*FPS+2));
   $("#world").style.transform=`translateX(${-off+racePanX}px)`;document.querySelectorAll(".layer").forEach(l=>l.style.transform=`translateX(${-(off%TILE)+racePanX}px)`);
-  if(v.fz!==fz){v.fz=fz;$("#world").style.setProperty("--hz",fz.toFixed(3))}const lw=spriteW0*fz;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),active=(v.powerEvents||[]).filter(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame),event=active.find(e=>e.power==="shield")||active[0],name=$("#N"+i);lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);lane.classList.toggle("ai-power-active",!!event?.ai);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;const compact=viewW<=700||compactPhone,nw=name._w||(name._w=name.offsetWidth),ahead=compact&&x[i]+6+nw<=vw;name.classList.toggle("nl-ahead",ahead);name.style.left=(ahead?x[i]+off+4:x[i]+off-lw-4)+"px"});
+  if(v.fz!==fz){v.fz=fz;$("#world").style.setProperty("--hz",fz.toFixed(3))}const lw=spriteW0*fz;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),active=(v.powerEvents||[]).filter(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame),event=active.find(e=>e.power==="shield")||active[0],name=$("#N"+i);lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);lane.classList.toggle("ai-power-active",!!event?.ai);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;const compact=viewW<=700||compactPhone,nw=name._w||(name._w=name.offsetWidth),ahead=compact&&x[i]+6+nw<=vw;name.classList.toggle("nl-ahead",ahead);name.style.left=(ahead?x[i]+off+4:x[i]+off-lw-4)+"px"});hoofMarks(v,x,off,lw);
   const lf=Math.max(0,Math.min(D,v.frame/FPS)),fn=Math.min(D,Math.floor(lf)+1);updateFurlongBadge(fn-1);
   $("#skd").textContent=lf.toFixed(2)+" f";$("#skb").style.width=(lf>=D?100:(lf%1)*100)+"%";$("#skb2").style.width=(lf/D*100)+"%";
   $("#vinfo").textContent=v.raceOver?"Race finished · "+D+"f":`Furlong ${fn} of ${D}${myHorse()?" · your horse: "+myHorse():""}`;
