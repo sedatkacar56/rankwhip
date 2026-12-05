@@ -424,7 +424,20 @@ function trackOptionsMarkup(cur){return Object.entries(TRACK_LOOKS).map(([k,t])=
 const RACE_WEATHERS={sunny:{name:"Sunny",icon:"☀️"},
   cloudy:{name:"Cloudy",icon:"☁️",sky:"brightness(.84) saturate(.7) contrast(.94)",ground:"brightness(.92) saturate(.85)",tint:"rgba(70,82,98,.12)"},
   rain:{name:"Rain",icon:"🌧️",sky:"brightness(.78) saturate(.62) contrast(.93)",ground:"brightness(.9) saturate(.82)",tint:"rgba(38,50,68,.14)",rain:true}};
-function weatherOptionsMarkup(cur){return `<option value="auto" ${!RACE_WEATHERS[cur]?"selected":""}>🎲 Weather that suits the ground</option>`+Object.entries(RACE_WEATHERS).map(([k,w])=>`<option value="${k}" ${k===cur?"selected":""}>${w.icon} ${esc(w.name)}</option>`).join("")}
+function weatherOptionsMarkup(cur){return `<option value="auto" ${!RACE_WEATHERS[cur]&&cur!=="random"?"selected":""}>🌱 Weather that suits the ground</option>`+Object.entries(RACE_WEATHERS).map(([k,w])=>`<option value="${k}" ${k===cur?"selected":""}>${w.icon} ${esc(w.name)}</option>`).join("")+`<option value="random" ${cur==="random"?"selected":""}>🎲 Random weather every race</option>`}
+// "Make it random": the host ticks what to shuffle (kept on this browser) and one press picks those settings at random
+const RANDOM_PICKS=[["distance","📏 Distance"],["ai","🤖 AI horses"],["track","🏟️ Track"],["ground","🌱 Ground"],["weather","🌦️ Weather"]],RANDOM_PICK_STORE="frRandomPicks";
+function randomPicks(){try{const v=JSON.parse(localStorage.getItem(RANDOM_PICK_STORE)||"null");if(Array.isArray(v))return v}catch(e){}return RANDOM_PICKS.map(p=>p[0])}
+function setRandomPick(k,on){const v=new Set(randomPicks());on?v.add(k):v.delete(k);try{localStorage.setItem(RANDOM_PICK_STORE,JSON.stringify([...v]))}catch(e){}}
+function randomPicksMarkup(){const on=randomPicks();return `<div class="random-picks"><strong>🎲 Make it random</strong> <span class="mut">tick what to shuffle; the rest stays as it is</span><div class="row">${RANDOM_PICKS.map(([k,l])=>`<label class="ai-power-option"><input type="checkbox" ${on.includes(k)?"checked":""} ${S.host?"":"disabled"} onchange="setRandomPick('${k}',this.checked)"> ${l}</label>`).join("")}<button type="button" onclick="makeEverythingRandom()" ${S.host?"":"disabled"}>🎲 Make it random</button></div></div>`}
+async function makeEverythingRandom(){if(!S?.host)return;const on=randomPicks(),pick=a=>a[Math.floor(Math.random()*a.length)],d={distance:S.distance,ai:S.ai},said=[];
+  if(on.includes("distance")){d.distance=5+Math.floor(Math.random()*20);horseSearchLoaded=false;said.push(`${d.distance}f`)}
+  if(on.includes("ai")){const min=S.solo_mode?1:0,max=Math.max(min,Number(S.max_ai)||min);d.ai=min+Math.floor(Math.random()*(max-min+1));said.push(`${d.ai} AI`)}
+  if(on.includes("track")){d.track=pick(Object.keys(TRACK_LOOKS));said.push(TRACK_LOOKS[d.track].name)}
+  if(on.includes("weather")){d.weather=pick(Object.keys(RACE_WEATHERS));said.push(RACE_WEATHERS[d.weather].icon+" "+RACE_WEATHERS[d.weather].name)}
+  if(on.includes("ground")){d.ground="random";said.push("ground that suits the track")}
+  if(!said.length){showRoomToast("Tick at least one thing to make random.");return}
+  await act("/api/settings",d);if(!err)showRoomToast("🎲 "+said.join(" · "))}
 function setRaceWeather(){act("/api/settings",{distance:S.distance,ai:+($("#ai")?.value??S.ai),weather:$("#raceWeather").value})}
 let RAIN_TILES=null;
 function rainTiles(){if(RAIN_TILES)return RAIN_TILES;const mk=(size,n,len,alpha,wid)=>{const c=document.createElement("canvas");c.width=c.height=size;const g=c.getContext("2d");g.lineCap="round";
@@ -1182,7 +1195,7 @@ function draw(){
   if(S.phase==="lobby"){
     h+=roomChatMarkup();
     if(!S.solo_mode&&S.points_enabled)h+=pointStandingsMarkup();
-    h+=`<div class="card"><h2>Race settings</h2><div class="row">
+    h+=`<div class="card"><h2>Race settings</h2>${randomPicksMarkup()}<div class="row">
       <label>Distance <select id="dist" onchange="setDistance()" ${S.host?"":"disabled"}>${[...Array(20)].map((_,i)=>`<option value="${i+5}" ${i+5===D?"selected":""}>${i+5} furlongs</option>`).join("")}</select></label>
       <button class="sec" type="button" onclick="rollRandomDistance()" ${S.host?"":"disabled"}>🎲 Decide random distance (5–24f)</button>
       <label>${S.solo_mode?"AI opponents this level":"AI horses"} <select id="ai" onchange="setAi()" ${S.host?"":"disabled"}>${[...Array(S.max_ai+1)].map((_,i)=>`<option ${S.solo_mode&&i===0?"disabled hidden":""} ${i===S.ai?"selected":""}>${i}</option>`).join("")}</select></label>

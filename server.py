@@ -199,7 +199,7 @@ RACE_GROUNDS = set(RACE_GROUND_LOOKS) | {"random"}
 # Weather over the race: looks only, never changes scoring. "auto" picks weather that suits the ground
 # (rain on soft, heavy or wet dirt; sun on fast ground); a chosen weather makes a random ground pick a going that suits it.
 RACE_WEATHER_LOOKS = ["sunny", "cloudy", "rain"]
-RACE_WEATHERS = set(RACE_WEATHER_LOOKS) | {"auto"}
+RACE_WEATHERS = set(RACE_WEATHER_LOOKS) | {"auto", "random"}
 WEATHER_GROUNDS = {"sunny": {"hard", "firm", "good", "dirt", "sand"}, "rain": {"good", "soft", "heavy", "wetdirt"}}
 
 
@@ -1327,7 +1327,8 @@ def api(path, d):
             suits = [g for g in track_grounds if chosen_weather not in WEATHER_GROUNDS or g in WEATHER_GROUNDS[chosen_weather]]
             chosen_ground = random.choice(suits or track_grounds)
         room["result"]["ground"] = chosen_ground
-        room["result"]["weather"] = weather_for_ground(chosen_ground) if chosen_weather == "auto" else chosen_weather
+        room["result"]["weather"] = (weather_for_ground(chosen_ground) if chosen_weather == "auto"
+                                     else random.choice(RACE_WEATHER_LOOKS) if chosen_weather == "random" else chosen_weather)
         # Give every runner a unique, shared starting lane for this race.  This
         # changes only its top-to-bottom track position, never race scoring.
         lane_order = list(range(1, len(room["result"]["horses"]) + 1))
