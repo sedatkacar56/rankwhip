@@ -40,6 +40,18 @@ do {
     if comp.count >= 60 { for p in comp { bg[p] = true } }
   }
 }
+// stray bits (a nose tip poking in from the neighbouring frame) are small pieces apart from the horse: drop them
+for f in 0..<n {
+  let x0 = Int(Double(f)*fwD), x1 = min(W, x0 + fw)
+  var seen = [Bool](repeating: false, count: W*H)
+  for y in 0..<H { for x in x0..<x1 {
+    let start = y*W + x; if bg[start] || seen[start] { continue }
+    var comp: [Int] = [], stack = [start]; seen[start] = true
+    while let p = stack.popLast() { comp.append(p); let px = p % W, py = p / W
+      for q in [px > x0 ? p-1 : -1, px < x1-1 ? p+1 : -1, py > 0 ? p-W : -1, py < H-1 ? p+W : -1] where q >= 0 && !seen[q] && !bg[q] { seen[q] = true; stack.append(q) } }
+    if comp.count < 500 { for p in comp { bg[p] = true } }
+  } }
+}
 // only pure white floods (so white silks and saddle cloth inside the outline stay solid); then a 2-pixel
 // light fringe next to the background is added so the edge fades instead of leaving a white halo
 var edge = bg
