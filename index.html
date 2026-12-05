@@ -660,6 +660,9 @@ document.addEventListener("touchmove",e=>{if(pinch.d0&&e.touches.length===2){e.p
   if(badgeDrag||panelDrag)e.preventDefault() /* keep the page still while a box is dragged */},{passive:false});
 function endPinch(e){if(pinch.d0&&e.touches.length<2){pinch.d0=0;lsSet("frLay2",LAY)}}
 document.addEventListener("touchend",endPinch);document.addEventListener("touchcancel",endPinch);
+// Other players never tap Start, so their first tap on the race pop-up puts their phone in full screen too (once per race).
+let guestFullscreenKey="";
+document.addEventListener("touchend",()=>{if(!mobileRaceTakeover||!V||S?.host)return;const key=V.key+"|"+(V.replay||0);if(guestFullscreenKey===key)return;guestFullscreenKey=key;enterRaceFullscreen()});
 // iPhone Safari: do not zoom the whole page when pinching the race
 document.addEventListener("gesturestart",e=>{if(V&&e.target.closest?.("#view"))e.preventDefault()},{passive:false});
 let badgeDrag=null;
