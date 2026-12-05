@@ -644,7 +644,8 @@ function showSheet(box,sp){if(!box)return;let el=box.querySelector(".hsheet");if
 function applyRunnerSprites(v){v.hs.forEach((hz,i)=>{if(hz.ai)return;const lane=i+1,design=Number(hz.horse_design)||designForLane(lane);if(!hz.silks&&design===designForLane(lane))return;
   runnerSprite(design,lane,hz.silks||null).then(sp=>{if(V!==v)return;showSheet($("#L"+i)?.querySelector(".hsprite"),sp)}).catch(()=>{})})}
 function vLayout(){if(!V)return;const requested=LAY.size/100;let hh,gap,top;
-  {/* fit the field to the visible grass (stage y 232-640); horse size and spacing can be adjusted, saved per browser */const band0=232,band=640-band0,n=Math.max(1,V.n);hh=Math.min(band,Math.min(80,n>1?band/(1+(n-1)*.55):band*.5)*requested);const fit=n>1?Math.max(3,(band-hh)/(n-1)):0;gap=n>1?(LAY.gap==null?Math.min(fit,hh*.9):Math.min(fit,Number(LAY.gap))):0;top=band0+(band-hh-(n-1)*gap)/2+hh*.37}
+  {/* field runs along the upper rail: the first horse's hooves sit just below the fence (stage y 258), the rest stack down to y 650;
+     horse size and spacing can be adjusted, saved per browser */const feet0=258,span=650-feet0,n=Math.max(1,V.n);hh=Math.min(80,n>1?span/((n-1)*.55):80)*requested;const fit=n>1?Math.max(3,span/(n-1)):0;gap=n>1?(LAY.gap==null?Math.min(fit,hh*.9):Math.min(fit,Number(LAY.gap))):0;top=feet0-hh*.92+hh*.37}
   const w=hh*1.6;V.spriteW=w;
   V.hs.forEach((hz,i)=>{const L=$("#L"+i),im=L.firstChild;L.style.top=(top+i*gap)+"px";L.style.setProperty("--power-left",`${-w-4}px`);L.style.setProperty("--power-top",`${-hh*.37-6}px`);L.style.setProperty("--power-width",`${w+8}px`);L.style.setProperty("--power-height",`${hh+12}px`);im.style.width=w+"px";im.style.height=hh+"px";im.style.top=(-hh*.37)+"px";
     const N=$("#N"+i),lh=Math.max(10,Math.min(17,gap+1));N._w=0;N.style.top=(top+i*gap+hh*.12)+"px";N.style.lineHeight=lh+"px";N.style.fontSize=(lh-4)+"px";N.style.display=LAY.names?"":"none"});vRender()}
