@@ -163,6 +163,7 @@ def clean_horse_design(value):
     return value
 
 
+RACE_TRACKS = {"classic", "bluegrass"}  # background looks; the running surface is the same on all
 HORSE_COAT_CHOICES = {
     "body": {"bay", "darkbay", "chestnut", "liver", "black", "grey", "dapple", "white",
              "palomino", "buckskin", "dun", "redroan", "blueroan"},
@@ -665,7 +666,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1120,6 +1121,10 @@ def api(path, d):
             shield_duration = d["shield_duration"]
             if isinstance(shield_duration, bool) or not isinstance(shield_duration, int) or not 1 <= shield_duration <= D:
                 raise Err("Shield duration must be from 1 furlong up to the race distance.")
+        if "track" in d:
+            if d["track"] not in RACE_TRACKS:
+                raise Err("Choose one of the available tracks.")
+            room["track"] = d["track"]
         room["distance"], room["ai"] = D, ai
         room["ai_categories"] = categories
         if category_changed:
