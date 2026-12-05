@@ -106,6 +106,7 @@ MAX_AI = 23
 MAX_RUNNERS = 24
 MAX_BODY = 20000
 RACE_FPS = 50
+FURLONG_SECONDS = 6.0  # one furlong at 1x speed takes 6 s whatever the field size (was 100 + 5 x horses ms per frame)
 RACE_BASE = 51
 RACE_RUNON = 10
 POWER_TYPES = {"whip", "spur", "block", "shield"}
@@ -759,7 +760,7 @@ def room_state(room, token):
         st["power_events"] = [dict(event) for event in room.get("power_events", [])]
         rc = room.get("rc")
         if rc:
-            st["rc"] = dict(state=rc["state"], speed=rc["speed"], replay=rc["replay"], frame=frame_now(rc), server_time=time.time(), fps=1000.0 / (100 + 5 * rc["n"]))
+            st["rc"] = dict(state=rc["state"], speed=rc["speed"], replay=rc["replay"], frame=frame_now(rc), server_time=time.time(), fps=RACE_FPS / FURLONG_SECONDS)
     return st
 
 
@@ -876,7 +877,7 @@ def room_human_stables(room):
 
 def frame_now(rc):
     if rc["state"] == "play":
-        return rc["base_frame"] + (time.time() - rc["base_t"]) * (1000.0 / (100 + 5 * rc["n"])) * rc["speed"]
+        return rc["base_frame"] + (time.time() - rc["base_t"]) * (RACE_FPS / FURLONG_SECONDS) * rc["speed"]
     return rc["base_frame"]
 
 
