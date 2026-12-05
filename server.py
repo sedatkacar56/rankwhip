@@ -163,6 +163,31 @@ def clean_horse_design(value):
     return value
 
 
+HORSE_COAT_CHOICES = {
+    "body": {"bay", "darkbay", "chestnut", "liver", "black", "grey", "dapple", "white",
+             "palomino", "buckskin", "dun", "redroan", "blueroan"},
+    "mane": {"black", "brown", "flaxen", "silver", "same"},
+    "legs": {"body", "black"},
+    "socks": {"none", "socks", "stockings"},
+    "face": {"none", "star", "stripe", "blaze"},
+}
+
+
+def clean_horse_coat(value):
+    """None = use the chosen default horse; otherwise natural coat parts painted on the default horse artwork."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise Err("Choose a valid horse coat.")
+    out = {}
+    for key, allowed in HORSE_COAT_CHOICES.items():
+        item = value.get(key)
+        if item not in allowed:
+            raise Err("Horse coat colours are outside the allowed natural choices.")
+        out[key] = item
+    return out
+
+
 def default_horse_colors():
     return {"coat": "", "mane": "", "markings": "plain", "markings_color": "#f5f5f5"}
 
@@ -415,6 +440,7 @@ def simulate(D, entries, rnd):
                            silks=clean_silks(e["silks"]) if e.get("silks") else None,
                            horse_colors=clean_horse_colors(e.get("horse_colors", default_horse_colors())),
                            horse_design=clean_horse_design(e.get("horse_design", 0)),
+                           horse_coat=clean_horse_coat(e.get("horse_coat")),
                            jockey=e["jockey"]["name"], speeds=e["speeds"][:D], jspeeds=e["jockey"]["speeds"][:D],
                            ranks=ranks[i][:], base_ranks=ranks[i][:], how=how[i], total=totals[i], position=pos[i], base_position=pos[i]))
     horses.sort(key=lambda h: h["position"])
@@ -645,7 +671,7 @@ def room_state(room, token):
               points_enabled=bool(room.get("points_enabled", False)),
               point_scores=[dict(name=name, points=score) for name, score in sorted(room.get("scores", {}).items(), key=lambda x: (-x[1], x[0].casefold()))],
               host=bool(me and me["token"] == room["host"]), you=me["name"] if me else None,
-              players=[dict(name=p["name"], horse=(" / ".join(h["name"] for h in p.get("solo_horses", [])) if room.get("solo_mode") else p["horse"]["name"] if p.get("horse") else "Choose a horse"), color=(p.get("solo_horses", [{}])[0].get("color", HORSE_COLORS[0]) if room.get("solo_mode") else p["horse"]["color"] if p.get("horse") else HORSE_COLORS[0]), silks=p.get("silks"), horse_colors=p.get("horse_colors", default_horse_colors()), horse_design=p.get("horse_design", 0), ready=player_ready(room,p), host=p["token"] == room["host"]) for p in room["players"]],
+              players=[dict(name=p["name"], horse=(" / ".join(h["name"] for h in p.get("solo_horses", [])) if room.get("solo_mode") else p["horse"]["name"] if p.get("horse") else "Choose a horse"), color=(p.get("solo_horses", [{}])[0].get("color", HORSE_COLORS[0]) if room.get("solo_mode") else p["horse"]["color"] if p.get("horse") else HORSE_COLORS[0]), silks=p.get("silks"), horse_colors=p.get("horse_colors", default_horse_colors()), horse_design=p.get("horse_design", 0), horse_coat=p.get("horse_coat"), ready=player_ready(room,p), host=p["token"] == room["host"]) for p in room["players"]],
               horse_mode=room.get("horse_mode", "own"), roster_available=bool(HORSE_CATALOG), training_library_available=bool(TRAINING_LIBRARY), jockey_names=[dict(id=i, name=j["name"], stable=j.get("stable", ""), group=j.get("group", ""), quality=j.get("quality", "estimate")) for i, j in sorted(enumerate(JOCKEY_CATALOG), key=lambda pair: str(pair[1].get("name", "")).casefold()) if isinstance(j, dict) and j.get("name")],
               ai_category_filter_available=bool(AI_CATEGORY_INDEX), ai_categories=room.get("ai_categories", []), ai_category_counts=ai_category_counts(room["distance"], human_names) if AI_CATEGORY_INDEX else {},
               hide_ai_training=bool(room.get("hide_ai_training", True)),
@@ -665,6 +691,7 @@ def room_state(room, token):
     st["your_silks"] = me.get("silks") if me else None
     st["your_horse_colors"] = me.get("horse_colors", default_horse_colors()) if me else None
     st["your_horse_design"] = me.get("horse_design", 0) if me else None
+    st["your_horse_coat"] = me.get("horse_coat") if me else None
     if room.get("solo_mode") and me:
         st["your_horses"] = [dict(name=h["name"], stable=h.get("stable", ""), color=h["color"], style=h["style"], silks=me.get("silks"), horse_colors=me.get("horse_colors", default_horse_colors()),
                                   jockey=h["jockey"]["name"], speeds=h["speeds"][:room["distance"]],
@@ -1001,6 +1028,11 @@ def api(path, d):
             raise Err("Your horse can be changed only between races.")
         me["horse_design"] = clean_horse_design(d.get("horse_design"))
         return room_state(room, me["token"])
+    if path == "/api/horse-coat":
+        if room["phase"] != "lobby":
+            raise Err("Your horse can be changed only between races.")
+        me["horse_coat"] = clean_horse_coat(d.get("horse_coat"))
+        return room_state(room, me["token"])
     if path == "/api/horse-colors":
         if room["phase"] != "lobby":
             raise Err("Horse colors can be changed only between races.")
@@ -1218,11 +1250,11 @@ def api(path, d):
         for p in room["players"]:
             if room.get("solo_mode"):
                 for i, horse in enumerate(p.get("solo_horses", [])):
-                    entries.append(dict(name=horse["name"], plan=p["solo_plans"][i], ai=False, owner=p["name"], color=horse["color"], style=horse["style"], stable=horse.get("stable", ""), silks=p.get("silks"), horse_colors=p.get("horse_colors", default_horse_colors()), horse_design=p.get("horse_design", 0),
+                    entries.append(dict(name=horse["name"], plan=p["solo_plans"][i], ai=False, owner=p["name"], color=horse["color"], style=horse["style"], stable=horse.get("stable", ""), silks=p.get("silks"), horse_colors=p.get("horse_colors", default_horse_colors()), horse_design=p.get("horse_design", 0), horse_coat=p.get("horse_coat"),
                                         speeds=horse["speeds"], jockey=horse["jockey"], form=""))
             else:
                 entries.append(dict(name=p["horse"]["name"], plan=(p["plan"] if room.get("horse_mode", "own")=="own" else HORSE_BY_ID[p["horse"]["roster_id"]]["plans"][str(room["distance"])]["plan"]), ai=False, owner=p["name"], color=p["horse"]["color"], style=p["horse"]["style"], stable=p["horse"].get("stable", ""), roster_id=p["horse"].get("roster_id"),
-                                     speeds=p["horse"]["speeds"], jockey=p["horse"]["jockey"], silks=p.get("silks"), horse_colors=p.get("horse_colors", default_horse_colors()), horse_design=p.get("horse_design", 0),
+                                     speeds=p["horse"]["speeds"], jockey=p["horse"]["jockey"], silks=p.get("silks"), horse_colors=p.get("horse_colors", default_horse_colors()), horse_design=p.get("horse_design", 0), horse_coat=p.get("horse_coat"),
                                      form=" ".join(str(x) for x in reversed(room.get("form", {}).get(p["horse"]["name"].lower(), [])[-8:]))))
         ensure_ai(room)
         for k, e in enumerate(room["ai_field"]):
