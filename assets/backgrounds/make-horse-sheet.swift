@@ -121,7 +121,9 @@ for p in 0..<(W*H) {
   out[i+3] = UInt8(al)
 }
 let src = CGContext(data: &out, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W*4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
-let CW = 400, CH = 250, s = 352.0 / 225.0, ox = 383.0 - 230.0*s, oy = 8.0 - 15.0*s
+// optional arg 7: extra rows above the 400x250 cell (room for a raised whip); the horse stays where it was
+let extraTop = a.count > 7 ? Int(a[7])! : 0
+let CW = 400, CH = 250 + extraTop, s = 352.0 / 225.0, ox = 383.0 - 230.0*s, oy = 8.0 - 15.0*s
 let dst = CGContext(data: nil, width: CW*n, height: CH, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 dst.interpolationQuality = .high
 for f in 0..<n {
@@ -131,7 +133,7 @@ for f in 0..<n {
   if a.count > 6 { let parts = a[6].split(separator: ";"); sc = Double(parts[0])!; let o = parts[f+1].split(separator: ","); fx = Double(o[0])!; fy = Double(o[1])! }
   // CoreGraphics y runs upward: place the cell so its top row lands at fy from the top
   let dw = Double(fw)*sc, dh = Double(H)*sc
-  dst.draw(cell, in: CGRect(x: Double(f*CW) + fx, y: Double(CH) - fy - dh, width: dw, height: dh))
+  dst.draw(cell, in: CGRect(x: Double(f*CW) + fx, y: Double(CH) - (fy + Double(extraTop)) - dh, width: dw, height: dh))
 }
 let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: a[3]) as CFURL, UTType.png.identifier as CFString, 1, nil)!
 CGImageDestinationAddImage(d, dst.makeImage()!, nil); CGImageDestinationFinalize(d); print("ok \(CW*n)x\(CH)")
