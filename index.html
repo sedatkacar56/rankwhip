@@ -798,8 +798,10 @@ const REAL_GEO={
   // The 4th number moves the body sideways, so the seat stays in one place as in the classic GIF.
   // nod: how far the front of the jockey (shoulders, head, arms) dips in each frame, hinged at his seat: as in the classic GIF
   // it dips as the horse's head comes up (5 px at the top of the head's swing) and rises as the head goes down
+  // reach: how far the arms stretch along the neck in each frame (1 = full, as painted; 0 = elbows folded 5 px back and down,
+  // hands 8 px back and 6 px up), in step with the horse's head like the classic jockey: bent as the head comes up, reaching as it goes down
   // hold [x, y]: each whole frame moves so the saddle stays in one place, like the classic horse (only head, neck and legs move)
-  real:{sheet:"assets/horse-realistic-sheet.png?v=4",x0:178,nod:[0,2,4,1,1,3,5,3,1],hold:[[0,0],[3,1],[4,6],[2,2],[-1,0],[2,0],[4,5],[4,5],[0,2]],drop:[[0,0,-10,0],[0,0,-10,-1],[-4,-4,-7,1],[-2,-2,-10,1],[0,-1,-10,0],[0,0,-9,-1],[-3,-3,-6,1],[-3,-4,-12,-2],[-2,-4,-13,-1]],shift:[[-1.8,0],[-4,-1],[-5.5,-2.3],[-3,-.3],[0,0],[-3,-.5],[-5.5,-2.3],[-5.3,-1.5],[-1,-.5]],
+  real:{sheet:"assets/horse-realistic-sheet.png?v=4",x0:178,nod:[0,2,4,1,1,3,5,3,1],reach:[1,.62,.12,.75,.75,.5,0,.38,.88],hold:[[0,0],[3,1],[4,6],[2,2],[-1,0],[2,0],[4,5],[4,5],[0,2]],drop:[[0,0,-10,0],[0,0,-10,-1],[-4,-4,-7,1],[-2,-2,-10,1],[0,-1,-10,0],[0,0,-9,-1],[-3,-3,-6,1],[-3,-4,-12,-2],[-2,-4,-13,-1]],shift:[[-1.8,0],[-4,-1],[-5.5,-2.3],[-3,-.3],[0,0],[-3,-.5],[-5.5,-2.3],[-5.3,-1.5],[-1,-.5]],
     x1:284,body:270,capY:26,capX:255,headY:30,arm:[250,35,259,58,276,67],armR:7,waist:[42,200,.4,205,36],low:[262,80,.44]}};
 function realAnimation(ms){const name="hgallopReal";if(!SHEET_KEYFRAMES.has(name)){SHEET_KEYFRAMES.add(name);const tot=REAL_FRAME_CHANGE.reduce((a,b)=>a+b,0),N=REAL_FRAME_CHANGE.length;let at=0,k="";
     REAL_FRAME_CHANGE.forEach((d,i)=>{if(!d)return;k+=`${(at/tot*100).toFixed(2)}%{background-position:${(i/(N-1)*100).toFixed(3)}% 0;animation-timing-function:steps(1,end)}`;at+=d});
@@ -876,10 +878,20 @@ function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"
         const inR=(x,y)=>x>=160&&(x<=255?y<66:x<=300&&y<46);
         for(const i of F.jockey)px[i*4+3]=0;const wrote=new Uint8Array(REAL_W*REAL_H);
         if(J0&&G.hold)for(let y=0;y<66;y++)for(let x=160;x<=300;x++)if(inR(x,y))px[(y*REAL_W+x)*4+3]=0;
-        if(J0){const [hx,hy]=hold(t),nod=(G.nod||[])[t]||0;for(const [j,r,g,b,a] of J0){const x0=j%REAL_W,x=x0-hx,y=(j-x0)/REAL_W-hy+Math.round(nod*cl((x0-205)/75));if(x<0||x>=REAL_W||y<0||y>=REAL_H)continue;const q=(y*REAL_W+x)*4;if(a>200||a>px[q+3]){px[q]=r;px[q+1]=g;px[q+2]=b;px[q+3]=a}}}
+        if(J0){const [hx,hy]=hold(t),nod=(G.nod||[])[t]||0,bend=1-((G.reach||[])[t]??1),A=G.arm,sx0=A[0]-2,sy0=A[1],ax=A[4]-2-sx0,ay=A[5]-sy0,al=ax*ax+ay*ay;
+          for(const [j,r,g,b,a] of J0){const x0=j%REAL_W,y0=(j-x0)/REAL_W;
+          // the arm bends: 0 at the shoulder, growing along the arm to the hand (head and body are left alone)
+          let wa=0;if(bend&&y0>=34&&x0>=240){const s2=((x0-sx0)*ax+(y0-sy0)*ay)/al,px2=sx0+s2*ax,py2=sy0+s2*ay;if(s2>0&&Math.hypot(x0-px2,y0-py2)<13)wa=Math.min(1,s2)}
+          // the elbow folds: the middle of the arm is pushed back and down most (0 at shoulder and hand), so the arm bends rather than shrinks
+          const fold=wa?5*bend*Math.sin(Math.PI*wa):0;
+          const x=x0-hx-Math.round(8*bend*wa+.76*fold),y=y0-hy+Math.round(nod*cl((x0-205)/75))-Math.round(6*bend*wa-.67*fold);if(x<0||x>=REAL_W||y<0||y>=REAL_H)continue;const q=(y*REAL_W+x)*4;if(a>200||a>px[q+3]){px[q]=r;px[q+1]=g;px[q+2]=b;px[q+3]=a}}}
         else for(const i of F.jockey){const x=i%REAL_W,y=(i-x)/REAL_W,k=i*4,y0=Math.round(y+D(x,y)),y1=Math.max(y0,Math.round(y+1+D(x,y+1))-1),xd=x+Math.round(dX*(1-cl((y-45)/22)));
           if(xd<0||xd>=REAL_W)continue;
           for(let yd=y0;yd<=y1&&yd<REAL_H;yd++){const q=(yd*REAL_W+xd)*4;if(src[k+3]>200||src[k+3]>px[q+3]){px[q]=src[k];px[q+1]=src[k+1];px[q+2]=src[k+2];px[q+3]=src[k+3];wrote[q>>2]=1}}}
+        // where the hand pulled back it leaves the horse's neck unpainted (the painter never drew it under the hand): those
+        // spots, painted before, get the horse colour from just below; real see-through gaps were never painted, so they stay clear
+        if(J0)for(let pass=0;pass<2;pass++)for(let y=94;y>=40;y--)for(let x=250;x<306;x++){const q=(y*REAL_W+x)*4;if(px[q+3]>120||src[q+3]<=200)continue;
+          let e=y+1;while(e<y+20&&px[(e*REAL_W+x)*4+3]<=200)e++;if(e>=y+20)continue;const b=(e*REAL_W+x)*4;px[q]=px[b];px[q+1]=px[b+1];px[q+2]=px[b+2];px[q+3]=255}
         // a thin gap (1-3 px) between the pasted jockey's legs and this frame's horse back is closed with the horse below it
         if(J0)for(let x=165;x<262;x++)for(let y=50;y<96;y++){const q=(y*REAL_W+x)*4;if(px[q+3]>200||px[q-REAL_W*4+3]<200)continue;
           let e=y;while(e<y+4&&e<REAL_H-1&&px[(e*REAL_W+x)*4+3]<=200)e++;if(e>=y+4||px[(e*REAL_W+x)*4+3]<=200)continue;
