@@ -378,7 +378,8 @@ const TRACK_LOOKS={classic:{name:"Classic Park",place:"Family Race"},bluegrass:{
   spasprings:{name:"Spa Springs Race Course",place:"Saratoga Springs, New York",state:"ny",top:"assets/backgrounds/spa-springs-top.jpg"},
   coralbay:{name:"Coral Bay Park",place:"Miami, Florida",state:"fl",top:"assets/backgrounds/coral-bay-park-top.jpg"},
   chesapeake:{name:"Chesapeake Downs",place:"Baltimore, Maryland",state:"md",top:"assets/backgrounds/chesapeake-downs-top.jpg"},
-  lonestar:{name:"Lone Star Downs",place:"Fort Worth, Texas",state:"tx",top:"assets/backgrounds/lone-star-downs-top.jpg"}};
+  lonestar:{name:"Lone Star Downs",place:"Fort Worth, Texas",state:"tx",top:"assets/backgrounds/lone-star-downs-top.jpg"},
+  magnolia:{name:"Magnolia Fair Grounds",place:"New Orleans, Louisiana",state:"la",top:"assets/backgrounds/magnolia-fair-grounds-top.jpg"}};
 // US map (public domain, Wikimedia Commons "Blank US Map (states only)", CC0); each state path has its postal code as class.
 let US_MAP=null;
 function usMapSvg(){if(!US_MAP){US_MAP=fetch("assets/maps/us-states.svg").then(r=>{if(!r.ok)throw new Error("map");return r.text()}).then(t=>{const d=new DOMParser().parseFromString(t,"image/svg+xml").documentElement;d.querySelectorAll("style,script,title").forEach(x=>x.remove());d.removeAttribute("width");d.removeAttribute("height");d.setAttribute("viewBox","0 0 959 593");d.setAttribute("aria-hidden","true");return d.outerHTML});US_MAP.catch(()=>{US_MAP=null})}return US_MAP}

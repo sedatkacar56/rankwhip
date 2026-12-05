@@ -163,7 +163,7 @@ def clean_horse_design(value):
     return value
 
 
-RACE_TRACK_LOOKS = ["classic", "bluegrass", "goldenpalms", "spasprings", "coralbay", "chesapeake", "lonestar"]  # background looks; the running surface is the same on all
+RACE_TRACK_LOOKS = ["classic", "bluegrass", "goldenpalms", "spasprings", "coralbay", "chesapeake", "lonestar", "magnolia"]  # background looks; the running surface is the same on all
 RACE_TRACKS = set(RACE_TRACK_LOOKS) | {"random"}  # "random" picks a new look for every race
 HORSE_COAT_CHOICES = {
     "body": {"bay", "darkbay", "chestnut", "liver", "black", "grey", "dapple", "white",
