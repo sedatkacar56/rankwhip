@@ -1123,8 +1123,8 @@ function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"
       const bob=(REAL_FRAME_BOB[t]||0)+top+pad;if(F.topStrip)ctx.putImageData(F.topStrip,t*REAL_W,pad);{const [hx,hy]=(REAL_GEO[look]?.hold||[])[t]||[0,0],by=bob+hy;ctx.putImageData(new ImageData(px,REAL_W,REAL_H),t*REAL_W+hx,by,Math.max(0,-hx),Math.max(0,top+pad-by),REAL_W-Math.abs(hx),REAL_H-Math.abs(by-top-pad))}
       const b=F.clothBox;if(b){const hgt=b.y1-b.y0,size=Math.round(hgt*.56);ctx.save();ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign="center";ctx.fillStyle=numHex;const [nx,ny]=hold(t);ctx.fillText(String(number),t*REAL_W+nx+b.x0+(b.x1-b.x0)*.36,b.y0+hgt*.8+bob+ny);ctx.restore()}
       // the 9-frame jockey goes on last, over the saddle cloth, and may reach into the room on top
-      // the new jockey's drawings rise and fall 11 px at the head while the saddle stays still: he keeps that rhythm, but only a third of it
-      if(RP9&&F.drop){const P=RP9[J9[t]],calm=jockeyStyle()==="classic"?1:.35,hd=RP9.map(Q=>Q.y+Q.ty),mean=hd.reduce((a,b)=>a+b,0)/hd.length,dy=(mean+(P.y+P.ty-mean)*calm)-(P.y+P.ty);ctx.drawImage(P.cv,t*REAL_W+Math.round(P.x),bob+Math.round(P.y+dy))}
+      // the jockeys' drawings rise and fall at the head (new 11 px, classic 18 px) while the saddle stays still: they keep that rhythm, but only about a third of it
+      if(RP9&&F.drop){const P=RP9[J9[t]],calm=jockeyStyle()==="classic"?.3:.35,hd=RP9.map(Q=>Q.y+Q.ty),mean=hd.reduce((a,b)=>a+b,0)/hd.length,dy=(mean+(P.y+P.ty-mean)*calm)-(P.y+P.ty);ctx.drawImage(P.cv,t*REAL_W+Math.round(P.x),bob+Math.round(P.y+dy))}
       if(t%3===2)await new Promise(r=>setTimeout(r,0))}
     const url=await new Promise((res,rej)=>sheet.toBlob(b=>b?res(URL.createObjectURL(b)):rej(new Error("Could not build the horse picture")),"image/png"));
     return {url,frames:REAL_FRAMES,ms:REAL_MS,anim:realAnimation(REAL_MS),w:REAL_W,h:REAL_H+top+pad,top:top+pad,sheet}})();
