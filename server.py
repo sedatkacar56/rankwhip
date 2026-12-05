@@ -1476,7 +1476,7 @@ class H(BaseHTTPRequestHandler):
             root = os.path.realpath(os.path.join(HERE, "assets"))
             fp = os.path.realpath(os.path.join(HERE, u.path.lstrip("/")))
             ext = os.path.splitext(fp)[1].lower()
-            ct = {".gif": "image/gif", ".png": "image/png", ".jpg": "image/jpeg"}.get(ext)
+            ct = {".gif": "image/gif", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml"}.get(ext)
             if fp.startswith(root + os.sep) and ct and os.path.isfile(fp):
                 with open(fp, "rb") as f:
                     return self._send(200, f.read(), ct, "public, max-age=86400")
