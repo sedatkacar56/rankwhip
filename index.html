@@ -776,6 +776,12 @@ function runnerSprite(design,number,silks,coat){coat=cleanHorseCoat(coat);design
 // frame), so the existing coat and silks painters colour it for every runner. The saddle cloth gets the American
 // post-position colour and the runner's number.
 const REAL_SHEET="assets/horse-realistic-sheet.png",REAL_FRAMES=9,REAL_W=400,REAL_H=250,REAL_MS=430;// one stride; faster than the classic 630 ms because this stride sweeps the legs much further
+// The 9 drawn frames are not evenly spaced (the legs jump while stretching, then barely move while gathering), so each
+// frame is shown for a time matching how much the horse changes to the next one: the legs then move at an even speed.
+const REAL_FRAME_CHANGE=[36,29,22,35,22,16,14,19,22];
+function realAnimation(ms){const name="hgallopReal";if(!SHEET_KEYFRAMES.has(name)){SHEET_KEYFRAMES.add(name);const tot=REAL_FRAME_CHANGE.reduce((a,b)=>a+b,0),N=REAL_FRAME_CHANGE.length;let at=0,k="";
+    REAL_FRAME_CHANGE.forEach((d,i)=>{k+=`${(at/tot*100).toFixed(2)}%{background-position:${(i/(N-1)*100).toFixed(3)}% 0;animation-timing-function:steps(1,end)}`;at+=d});
+    k+=`100%{background-position:100% 0}`;const st=document.createElement("style");st.textContent=`@keyframes ${name}{${k}}`;document.head.appendChild(st)}return `${name} ${ms}ms infinite`}
 const REAL_DESIGN_COATS=[{body:"bay",mane:"black",legs:"black",socks:"none",face:"none"},{body:"chestnut",mane:"same",legs:"body",socks:"none",face:"blaze"},
   {body:"darkbay",mane:"black",legs:"black",socks:"none",face:"star"},{body:"black",mane:"black",legs:"body",socks:"none",face:"none"},
   {body:"grey",mane:"silver",legs:"body",socks:"none",face:"none"},{body:"chestnut",mane:"flaxen",legs:"body",socks:"socks",face:"stripe"},
@@ -837,11 +843,11 @@ function realSprite(number,silks,coat){const key=number+"|"+JSON.stringify(silks
       const b=F.clothBox;if(b){const hgt=b.y1-b.y0,size=Math.round(hgt*.56);ctx.save();ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign="center";ctx.fillStyle=numHex;ctx.fillText(String(number),t*REAL_W+b.x0+(b.x1-b.x0)*.36,b.y0+hgt*.8);ctx.restore()}
       if(t%3===2)await new Promise(r=>setTimeout(r,0))}
     const url=await new Promise((res,rej)=>sheet.toBlob(b=>b?res(URL.createObjectURL(b)):rej(new Error("Could not build the horse picture")),"image/png"));
-    return {url,frames:REAL_FRAMES,ms:REAL_MS,w:REAL_W,h:REAL_H,sheet}})();
+    return {url,frames:REAL_FRAMES,ms:REAL_MS,anim:realAnimation(REAL_MS),w:REAL_W,h:REAL_H,sheet}})();
   p.catch(()=>REAL_SPRITES.delete(key));REAL_SPRITES.set(key,p);return p}
 function setHorseStyle(v){LAY.horseStyle=v;lsSet("frLay2",LAY);document.body.classList.toggle("real-horses",realHorses());if(!V)return;
   document.querySelectorAll(".vlane .hsheet").forEach(e=>e.style.display="none");document.querySelectorAll(".vlane .hsprite img").forEach(e=>e.style.visibility="");applyRunnerSprites(V)}
-function showSheet(box,sp){if(!box)return;let el=box.querySelector(".hsheet");if(!el){el=document.createElement("div");el.className="hsheet";el.setAttribute("aria-hidden","true");box.appendChild(el)}el.style.backgroundImage=`url("${sp.url}")`;el.style.backgroundSize=`${sp.frames*100}% 100%`;el.style.animation=sheetAnimation(sp.frames,sp.ms);el._sprite=sp;el.style.display="block";const img=box.querySelector("img");if(img)img.style.visibility="hidden"}
+function showSheet(box,sp){if(!box)return;let el=box.querySelector(".hsheet");if(!el){el=document.createElement("div");el.className="hsheet";el.setAttribute("aria-hidden","true");box.appendChild(el)}el.style.backgroundImage=`url("${sp.url}")`;el.style.backgroundSize=`${sp.frames*100}% 100%`;el.style.animation=sp.anim||sheetAnimation(sp.frames,sp.ms);el._sprite=sp;el.style.display="block";const img=box.querySelector("img");if(img)img.style.visibility="hidden"}
 // Players' runners: their chosen default horse with their silks, numbered for their lane.
 function applyRunnerSprites(v){document.body.classList.toggle("real-horses",realHorses());
   if(realHorses()){v.hs.forEach((hz,i)=>{const lane=i+1,design=Number(hz.horse_design)||designForLane(lane),coat=cleanHorseCoat(hz.horse_coat)||REAL_DESIGN_COATS[(design-1)%12],silks=hz.silks||REAL_LANE_SILKS[(lane-1)%12];
