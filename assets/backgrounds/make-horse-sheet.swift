@@ -22,7 +22,9 @@ for f in 0..<n {
   while let p = stack.popLast() {
     if bg[p] { continue }
     // below the belly only legs and the picture's faint ground shadow are there, so the shadow can go too
-    let i = p*4; if mn(i) < ((p / W) > Int(Double(H)*0.58) ? 222 : 247) || spread(i) > 12 { continue }
+    // in front of the jockey's hands the painter left a faint grey haze (243-249) round the head: that is background too
+    let front = (Double(p % W).truncatingRemainder(dividingBy: fwD) / fwD) > 0.70 && (p / W) > Int(Double(H)*0.30)
+    let i = p*4; if mn(i) < ((p / W) > Int(Double(H)*0.58) ? 222 : front ? 238 : 247) || spread(i) > 12 { continue }
     bg[p] = true; let x = p % W, y = p / W
     if x > x0 { stack.append(p-1) }; if x < x1-1 { stack.append(p+1) }
     if y > 0 { stack.append(p-W) }; if y < H-1 { stack.append(p+W) }
@@ -40,6 +42,21 @@ do {
     if comp.count >= 60 { for p in comp { bg[p] = true } }
   }
 }
+// background closed in between the reins, the head and the neck (and the jockey's arms) is background too:
+// near-pure white pockets in the front part of each frame, above the belly
+do {
+  var seen = [Bool](repeating: false, count: W*H)
+  let top = Int(Double(H)*0.62)
+  for start in 0..<(top*W) where !bg[start] && !seen[start] && mn(start*4) >= 236 && spread(start*4) <= 9 {
+    var comp: [Int] = [], stack = [start]; seen[start] = true
+    while let p = stack.popLast() {
+      comp.append(p); let x = p % W, y = p / W
+      for q in [x > 0 ? p-1 : -1, x < W-1 ? p+1 : -1, y > 0 ? p-W : -1, y < top-1 ? p+W : -1] where q >= 0 && !seen[q] && !bg[q] && mn(q*4) >= 236 && spread(q*4) <= 9 { seen[q] = true; stack.append(q) }
+    }
+    let lx = Double(comp[0] % W).truncatingRemainder(dividingBy: fwD) / fwD
+    if comp.count >= 5 && comp.count <= 220 && lx > 0.70 && (comp[0] / W) > Int(Double(H)*0.30) { for p in comp { bg[p] = true } }
+  }
+}
 // stray bits (a nose tip poking in from the neighbouring frame) are small pieces apart from the horse: drop them
 for f in 0..<n {
   let x0 = Int(Double(f)*fwD), x1 = min(W, x0 + fw)
@@ -51,6 +68,30 @@ for f in 0..<n {
       for q in [px > x0 ? p-1 : -1, px < x1-1 ? p+1 : -1, py > 0 ? p-W : -1, py < H-1 ? p+W : -1] where q >= 0 && !seen[q] && !bg[q] { seen[q] = true; stack.append(q) } }
     if comp.count < 500 { for p in comp { bg[p] = true } }
   } }
+}
+// faint speed streaks the painter left in front of the jockey: light lines at most 2 pixels tall with background
+// just above and below them are background as well (a rein is dark; a coat edge has horse on one side)
+for _ in 0..<2 {
+  var drop: [Int] = []
+  for y in 2..<Int(Double(H)*0.62) { for x in 0..<W where !bg[y*W+x] && mn((y*W+x)*4) >= 160 {
+    if (Double(x).truncatingRemainder(dividingBy: fwD) / fwD) <= 0.70 { continue }
+    let up = bg[(y-1)*W+x] || bg[(y-2)*W+x], down = y+2 < H && (bg[(y+1)*W+x] || bg[(y+2)*W+x])
+    let thinUp = bg[(y-1)*W+x] || (bg[(y-2)*W+x] && !bg[(y-1)*W+x] && mn(((y-1)*W+x)*4) >= 160)
+    let thinDown = y+2 < H && (bg[(y+1)*W+x] || (bg[(y+2)*W+x] && mn(((y+1)*W+x)*4) >= 160))
+    if up && down && thinUp && thinDown { drop.append(y*W+x) }
+  } }
+  for p in drop { bg[p] = true }
+}
+// the far rein under the jaw is a thin dark line with a light outline; the outline next to the background
+// would show as white dashes, so it goes (the dark line itself stays)
+do {
+  var drop: [Int] = []
+  for y in Int(Double(H)*0.30)..<(Int(Double(H)*0.62)) { for x in 0..<W where !bg[y*W+x] && mn((y*W+x)*4) >= 170 {
+    if (Double(x).truncatingRemainder(dividingBy: fwD) / fwD) <= 0.70 { continue }
+    let a = bg[(y-1)*W+x], b = bg[(y+1)*W+x], da = mn(((y-1)*W+x)*4) < 140, db = mn(((y+1)*W+x)*4) < 140
+    if (a && db) || (b && da) { drop.append(y*W+x) }
+  } }
+  for p in drop { bg[p] = true }
 }
 // only pure white floods (so white silks and saddle cloth inside the outline stay solid); then a 2-pixel
 // light fringe next to the background is added so the edge fades instead of leaving a white halo
@@ -69,7 +110,11 @@ var out = [UInt8](repeating: 0, count: W*H*4)
 for p in 0..<(W*H) {
   let i = p*4
   var al = 255.0
-  if bg[p] { al = max(0, min(255, Double(250 - mn(i)) * 255 / 24)) }
+  // near-white background (faint grey streaks the painter left) is fully clear; only darker fringe stays soft
+  if bg[p] {
+    // round the head and the reins the fringe is kept narrow, or the light edge of the thin far rein shows as grey dashes
+    let headZone = (Double(p % W).truncatingRemainder(dividingBy: fwD) / fwD) > 0.70 && (p / W) > Int(Double(H)*0.30) && (p / W) < Int(Double(H)*0.62)
+    al = headZone ? max(0, min(255, Double(196 - mn(i)) * 255 / 40)) : max(0, min(255, Double(238 - mn(i)) * 255 / 24)) }
   // a background-coloured fringe: darken it to the horse's grey instead of white
   let k = al / 255
   for ch in 0..<3 { var v = Double(px[i+ch]); if bg[p] { v = min(v, 205) }; out[i+ch] = UInt8(v * k) }
