@@ -362,8 +362,9 @@ document.addEventListener("pointerdown",e=>{const view=e.target.closest("#view")
 document.addEventListener("pointermove",e=>{if(!racePanDrag||e.pointerId!==racePanDrag.id||!V)return;const limit=Math.max(100,racePanDrag.view.clientWidth*.9);racePanX=Math.max(-limit,Math.min(limit,racePanDrag.start+e.clientX-racePanDrag.x));vRender()});
 function stopRacePan(e){if(!racePanDrag||e.pointerId!==racePanDrag.id)return;racePanDrag.view.classList.remove("is-panning");racePanDrag=null}
 document.addEventListener("pointerup",stopRacePan);document.addEventListener("pointercancel",stopRacePan);
-// StableKing-style packing: each lane sits about 45% of a horse-height below the one above, so the field overlaps.
-const LANE_STEP=.45,laneHorseH=n=>Math.min(80,n>1?392/((n-1)*LANE_STEP):80)*(LAY.size/100),autoGap=n=>n<2?40:Math.max(6,Math.min(Math.round(laneHorseH(n)*LANE_STEP),Math.floor(392/(n-1))));
+// StableKing-style packing (measured on a StableKing race): each lane sits about 1/7 of a horse-height
+// (~13px) below the one above, so the whole field forms one tight pack under the upper rail.
+const LANE_STEP=.14,HORSE_MAX_H=92,laneHorseH=n=>Math.min(HORSE_MAX_H,n>1?392/((n-1)*LANE_STEP):HORSE_MAX_H)*(LAY.size/100),autoGap=n=>n<2?40:Math.max(6,Math.min(Math.round(laneHorseH(n)*LANE_STEP),Math.floor(392/(n-1))));
 function lenTxt(L){if(L<.12)return "a nose";if(L<.2)return "a short head";if(L<.4)return "a neck";const q=Math.round(L*4)/4,w=Math.floor(q),fr=["","¼","½","¾"][Math.round((q-w)*4)];return (w||"")+fr+(q>1?" lengths":" length")}
 const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
 function lanes(R){const a=R.horses.slice();return a.sort((x,y)=>Number(x.start_lane||0)-Number(y.start_lane||0)||(x.ai-y.ai)||x.name.localeCompare(y.name))}
@@ -711,7 +712,7 @@ function applyRunnerSprites(v){v.hs.forEach((hz,i)=>{if(hz.ai)return;const lane=
   runnerSprite(design,lane,hz.silks||null,coat).then(sp=>{if(V!==v)return;showSheet($("#L"+i)?.querySelector(".hsprite"),sp)}).catch(()=>{})})}
 function vLayout(){if(!V)return;const requested=LAY.size/100;let hh,gap,top;
   {/* field runs along the upper rail: the first horse's hooves sit just below the fence (stage y 258), the rest stack down to y 650;
-     horse size and spacing can be adjusted, saved per browser */const feet0=258,span=650-feet0,n=Math.max(1,V.n);hh=Math.min(80,n>1?span/((n-1)*LANE_STEP):80)*requested;const fit=n>1?Math.max(3,span/(n-1)):0;gap=n>1?(LAY.gap==null?Math.min(fit,hh*LANE_STEP):Math.min(fit,Number(LAY.gap))):0;top=feet0-hh*.92+hh*.37}
+     horse size and spacing can be adjusted, saved per browser */const feet0=258,span=650-feet0,n=Math.max(1,V.n);hh=Math.min(HORSE_MAX_H,n>1?span/((n-1)*LANE_STEP):HORSE_MAX_H)*requested;const fit=n>1?Math.max(3,span/(n-1)):0;gap=n>1?(LAY.gap==null?Math.min(fit,hh*LANE_STEP):Math.min(fit,Number(LAY.gap))):0;top=feet0-hh*.92+hh*.37}
   const w=hh*1.6;V.spriteW=w;
   V.hs.forEach((hz,i)=>{const L=$("#L"+i),im=L.firstChild;L.style.top=(top+i*gap)+"px";L.style.setProperty("--power-left",`${-w-4}px`);L.style.setProperty("--power-top",`${-hh*.37-6}px`);L.style.setProperty("--power-width",`${w+8}px`);L.style.setProperty("--power-height",`${hh+12}px`);im.style.width=w+"px";im.style.height=hh+"px";im.style.top=(-hh*.37)+"px";
     const N=$("#N"+i),lh=Math.max(10,Math.min(17,gap+1));N._w=0;N.style.top=(top+i*gap+hh*.12)+"px";N.style.lineHeight=lh+"px";N.style.fontSize=(lh-4)+"px";N.style.display=LAY.names?"":"none"});placeFurlongBadge();vRender()}
