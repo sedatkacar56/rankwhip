@@ -163,7 +163,8 @@ def clean_horse_design(value):
     return value
 
 
-RACE_TRACKS = {"classic", "bluegrass"}  # background looks; the running surface is the same on all
+RACE_TRACK_LOOKS = ["classic", "bluegrass"]  # background looks; the running surface is the same on all
+RACE_TRACKS = set(RACE_TRACK_LOOKS) | {"random"}  # "random" picks a new look for every race
 HORSE_COAT_CHOICES = {
     "body": {"bay", "darkbay", "chestnut", "liver", "black", "grey", "dapple", "white",
              "palomino", "buckskin", "dun", "redroan", "blueroan"},
@@ -1265,6 +1266,8 @@ def api(path, d):
         for k, e in enumerate(room["ai_field"]):
             entries.append(dict(e, color=HORSE_COLORS[(len(room["players"]) + k) % len(HORSE_COLORS)]))
         room["result"] = simulate(room["distance"], entries, rnd)
+        chosen_track = room.get("track", "classic")
+        room["result"]["track"] = random.choice(RACE_TRACK_LOOKS) if chosen_track == "random" else chosen_track
         # Give every runner a unique, shared starting lane for this race.  This
         # changes only its top-to-bottom track position, never race scoring.
         lane_order = list(range(1, len(room["result"]["horses"]) + 1))
