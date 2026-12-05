@@ -775,7 +775,7 @@ function runnerSprite(design,number,silks,coat){coat=cleanHorseCoat(coat);design
 // Each frame is mapped once into coat zones and silk parts by position (the jockey sits in the same place in every
 // frame), so the existing coat and silks painters colour it for every runner. The saddle cloth gets the American
 // post-position colour and the runner's number.
-const REAL_SHEET="assets/horse-realistic-sheet.png",REAL_FRAMES=9,REAL_W=400,REAL_H=250,REAL_MS=630;
+const REAL_SHEET="assets/horse-realistic-sheet.png",REAL_FRAMES=9,REAL_W=400,REAL_H=250,REAL_MS=430;// one stride; faster than the classic 630 ms because this stride sweeps the legs much further
 const REAL_DESIGN_COATS=[{body:"bay",mane:"black",legs:"black",socks:"none",face:"none"},{body:"chestnut",mane:"same",legs:"body",socks:"none",face:"blaze"},
   {body:"darkbay",mane:"black",legs:"black",socks:"none",face:"star"},{body:"black",mane:"black",legs:"body",socks:"none",face:"none"},
   {body:"grey",mane:"silver",legs:"body",socks:"none",face:"none"},{body:"chestnut",mane:"flaxen",legs:"body",socks:"socks",face:"stripe"},
