@@ -111,6 +111,9 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 .layer{position:absolute;left:0;width:calc(100% + 2600px);background-repeat:repeat-x;background-position:0 0;will-change:transform}
 #world{position:absolute;left:0;top:0;height:100%;will-change:transform;z-index:1}
 #hoofs{position:absolute;inset:0;z-index:0;pointer-events:none}
+.vlane .hsprite::after{content:"";position:absolute;left:62%;top:23%;width:1.1%;height:27%;border-radius:2px;background:linear-gradient(#3a2414,#1a0e06);transform-origin:50% 0;transform:rotate(150deg);opacity:0;pointer-events:none;z-index:3}
+.vlane.whipping .hsprite::after{opacity:1;animation:whipswing .34s ease-in-out infinite}
+@keyframes whipswing{0%,100%{transform:rotate(150deg)}45%{transform:rotate(38deg)}}
 .real-horses .vlane .hsprite::before{content:"";position:absolute;left:10%;right:8%;top:88%;height:10%;background:radial-gradient(closest-side,rgba(0,0,0,.42),rgba(0,0,0,.18) 60%,transparent);pointer-events:none}#hoofs i{position:absolute;display:block;border-radius:50%;pointer-events:none}
 #hoofs .clod{border-radius:40% 55% 45% 50%;animation:clodfly .55s ease-out forwards}
 @keyframes clodfly{0%{transform:translate(0,0)}55%{transform:translate(calc(var(--dx)*.6),var(--dy))}100%{transform:translate(var(--dx),calc(var(--dy)*-.2));opacity:0}}
@@ -375,7 +378,7 @@ function stopRacePan(e){if(!racePanDrag||e.pointerId!==racePanDrag.id)return;rac
 document.addEventListener("pointerup",stopRacePan);document.addEventListener("pointercancel",stopRacePan);
 // StableKing-style packing (measured on a StableKing race): each lane sits about 1/7 of a horse-height
 // (~13px) below the one above, so the whole field forms one tight pack under the upper rail.
-const LANE_STEP=.14,HORSE_MAX_H=92,laneHorseH=n=>Math.min(HORSE_MAX_H,n>1?392/((n-1)*LANE_STEP):HORSE_MAX_H)*(LAY.size/100),autoGap=n=>n<2?40:Math.max(6,Math.min(Math.round(laneHorseH(n)*LANE_STEP),Math.floor(392/(n-1))));
+const LANE_STEP=.14,HORSE_MAX_H=104,laneHorseH=n=>Math.min(HORSE_MAX_H,n>1?392/((n-1)*LANE_STEP):HORSE_MAX_H)*(LAY.size/100),autoGap=n=>n<2?40:Math.max(6,Math.min(Math.round(laneHorseH(n)*LANE_STEP),Math.floor(392/(n-1))));
 function lenTxt(L){if(L<.12)return "a nose";if(L<.2)return "a short head";if(L<.4)return "a neck";const q=Math.round(L*4)/4,w=Math.floor(q),fr=["","¼","½","¾"][Math.round((q-w)*4)];return (w||"")+fr+(q>1?" lengths":" length")}
 const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
 function lanes(R){const a=R.horses.slice();return a.sort((x,y)=>Number(x.start_lane||0)-Number(y.start_lane||0)||(x.ai-y.ai)||x.name.localeCompare(y.name))}
@@ -413,6 +416,14 @@ function showTrackTitle(look){const st=$("#raceStage")||$("#view");if(!st)return
 // Small corner badge for the whole race: mini map with the state lit, plus the track name.
 function showTrackBadge(look){const st=$("#raceStage")||$("#view");if(!st)return;st.querySelector(".track-badge")?.remove();if(!look.state)return;const el=document.createElement("div");el.className="track-badge";el.innerHTML=`<div class="us-map"></div><div><b>${esc(look.name)}</b><span>${esc(look.place||"")}</span></div>`;st.appendChild(el);fillUsMap(el.querySelector(".us-map"),look.state)}
 function setRaceTrack(){act("/api/settings",{distance:S.distance,ai:+($("#ai")?.value??S.ai),track:$("#raceTrack").value})}
+// Riding: each horse's stride quickens when it gains on the field and slows when it tires, and the jockey
+// swings the whip while the Whip power works or when his horse drives on in the last two furlongs. Looks only.
+function raceRiding(v){const now=performance.now();if(v.spdT&&now-v.spdT<250)return;
+  if(v.spdPos&&v.frame>v.spdFrame){const dt=v.frame-v.spdFrame;v.spd=v.pos.map((p,i)=>(p-v.spdPos[i])/dt)}v.spdPos=v.pos.slice();v.spdFrame=v.frame;v.spdT=now;
+  const running=v.frame>0&&!v.raceOver,mean=v.spd?v.spd.reduce((a,b)=>a+b,0)/v.spd.length:0,late=v.frame/FPS>=v.D-2;
+  v.hs.forEach((_,i)=>{const L=$("#L"+i);if(!L)return;const ratio=running&&mean>0&&v.spd?v.spd[i]/mean:1,el=L.querySelector(".hsheet");
+    if(el&&el._sprite){const ms=Math.round(el._sprite.ms*Math.max(.7,Math.min(1.3,1/ratio))/20)*20;if(el._ms!==ms){el._ms=ms;el.style.animationDuration=ms+"ms"}}
+    L.classList.toggle("whipping",running&&(L.dataset.power==="whip"||(late&&ratio>1.03)))})}
 // Race ground (the going): one 2518x358 picture covering stage rows 250-608 in place of strips 4-6.
 const RACE_GROUNDS={hard:{name:"Hard",img:"assets/backgrounds/ground-hard.jpg",print:"rgba(90,80,40,.22)",rim:"rgba(170,160,100,.18)",clod:"#8a9a4a",clods:0.1},
   firm:{name:"Firm",img:"assets/backgrounds/ground-firm.jpg",print:"rgba(70,58,28,.38)",rim:"rgba(150,140,90,.25)",clod:"#6b8f3a",clods:0.25},
@@ -946,7 +957,7 @@ function vRender(){const v=V,D=v.D,viewW=$("#view").clientWidth,vw=viewW/(v.stag
   if(v.lref==null||v.frame<=D*FPS+1)v.lref=lead;
   let x=pp.map(p=>sx+p-Math.max(0,v.lref-(sw-sx)));const rate=(D*5000-sw+50)/(D*FPS),off=rate*Math.max(0,Math.min(v.frame,D*FPS+2));
   $("#world").style.transform=`translateX(${-off+racePanX}px)`;document.querySelectorAll(".layer").forEach(l=>l.style.transform=`translateX(${-(off%TILE)+racePanX}px)`);
-  if(v.fz!==fz){v.fz=fz;$("#world").style.setProperty("--hz",fz.toFixed(3))}const lw=spriteW0*fz;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),active=(v.powerEvents||[]).filter(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame),event=active.find(e=>e.power==="shield")||active[0],name=$("#N"+i);lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);lane.classList.toggle("ai-power-active",!!event?.ai);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;const compact=viewW<=700||compactPhone,nw=name._w||(name._w=name.offsetWidth),ahead=compact&&x[i]+6+nw<=vw;name.classList.toggle("nl-ahead",ahead);name.style.left=(ahead?x[i]+off+4:x[i]+off-lw-4)+"px"});hoofMarks(v,x,off,lw);
+  if(v.fz!==fz){v.fz=fz;$("#world").style.setProperty("--hz",fz.toFixed(3))}const lw=spriteW0*fz;v.hs.forEach((horse,i)=>{const lane=$("#L"+i),active=(v.powerEvents||[]).filter(e=>e.horse===horse.name&&e.start_frame<=v.frame&&v.frame<e.end_frame),event=active.find(e=>e.power==="shield")||active[0],name=$("#N"+i);lane.style.left=(x[i]+off)+"px";lane.classList.toggle("power-active",!!event);lane.classList.toggle("ai-power-active",!!event?.ai);if(event)lane.dataset.power=event.power;else delete lane.dataset.power;const compact=viewW<=700||compactPhone,nw=name._w||(name._w=name.offsetWidth),ahead=compact&&x[i]+6+nw<=vw;name.classList.toggle("nl-ahead",ahead);name.style.left=(ahead?x[i]+off+4:x[i]+off-lw-4)+"px"});hoofMarks(v,x,off,lw);raceRiding(v);
   const lf=Math.max(0,Math.min(D,v.frame/FPS)),fn=Math.min(D,Math.floor(lf)+1);updateFurlongBadge(fn-1);
   $("#skd").textContent=lf.toFixed(2)+" f";$("#skb").style.width=(lf>=D?100:(lf%1)*100)+"%";$("#skb2").style.width=(lf/D*100)+"%";
   $("#vinfo").textContent=v.raceOver?"Race finished · "+D+"f":`Furlong ${fn} of ${D}${myHorse()?" · your horse: "+myHorse():""}`;
