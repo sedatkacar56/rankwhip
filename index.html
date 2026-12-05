@@ -424,7 +424,9 @@ function raceRiding(v){const now=performance.now();if(v.spdT&&now-v.spdT<250)ret
   const running=v.frame>0&&!v.raceOver,mean=v.spd?v.spd.reduce((a,b)=>a+b,0)/v.spd.length:0,late=v.frame/FPS>=v.D-2;
   v.hs.forEach((_,i)=>{const L=$("#L"+i);if(!L)return;const ratio=running&&mean>0&&v.spd?v.spd[i]/mean:1,el=L.querySelector(".hsheet");
     if(el&&el._sprite){const ms=Math.round(el._sprite.ms*Math.max(.7,Math.min(1.3,1/ratio))/20)*20;if(el._ms!==ms){el._ms=ms;el.style.animationDuration=ms+"ms"}}
-    L.classList.toggle("whipping",running&&(L.dataset.power==="whip"||(late&&ratio>1.03)))})}
+    const pushing=running&&(L.dataset.power==="whip"||L.dataset.power==="spur"||(late&&ratio>1.03));L.classList.toggle("whipping",pushing);
+    // only a horse that is pushing shows the driving frames; the frame keeps its place in the stride when the picture swaps
+    if(el&&L._calm&&L._drive){const want=pushing&&horseLook()==="push"?L._drive:L._calm;if(el._sprite!==want&&el.style.display!=="none"){el.style.backgroundImage=`url("${want.url}")`;el._sprite=want}}})}
 // Race ground (the going): one 2518x358 picture covering stage rows 250-608 in place of strips 4-6.
 const RACE_GROUNDS={hard:{name:"Hard",img:"assets/backgrounds/ground-hard.jpg",print:"rgba(90,80,40,.22)",rim:"rgba(170,160,100,.18)",clod:"#8a9a4a",clods:0.1},
   firm:{name:"Firm",img:"assets/backgrounds/ground-firm.jpg",print:"rgba(70,58,28,.38)",rim:"rgba(150,140,90,.25)",clod:"#6b8f3a",clods:0.25},
@@ -452,7 +454,7 @@ function viewHtml(R){let y=0;const look=TRACK_LOOKS[R?.track]||TRACK_LOOKS[S?.tr
   return `<div id="raceFocusShell"><div class="vctl"><button class="sec" id="raceAdjustBtn" type="button" onclick="toggleRaceAdjust()">⚙️ Adjust</button><div class="lay-ctl" id="layCtl"><label>Horse size <input type="range" id="szr" min="50" max="220" value="${LAY.size}" oninput="setLay('size',this.value)"> <input type="number" id="szn" min="50" max="220" value="${LAY.size}" oninput="setLay('size',this.value)">%</label>
    <label>Space between horses <input type="range" id="gpr" min="6" max="90" value="${LAY.gap??autoGap(R.horses.length)}" oninput="setLay('gap',this.value)"> <input type="number" id="gpn" min="6" max="90" value="${LAY.gap??autoGap(R.horses.length)}" oninput="setLay('gap',this.value)">px</label>
    <label><input type="checkbox" ${LAY.names?"checked":""} onchange="LAY.names=this.checked;lsSet('frLay2',LAY);vLayout()"> names</label><button class="sec" type="button" onclick="autoLaySpacing()">↺ Auto spacing</button>
-   <label>Horses <select id="horseStyleCtl" onchange="setHorseStyle(this.value)">${[["drive","Realistic · driving"],["real","Realistic · calm"],["classic","Classic"]].map(([v,t])=>`<option value="${v}" ${horseLook()===v?"selected":""}>${t}</option>`).join("")}</select></label>
+   <label>Horses <select id="horseStyleCtl" onchange="setHorseStyle(this.value)">${[["push","Realistic · drives when pushing"],["calm","Realistic · calm only"],["classic","Classic"]].map(([v,t])=>`<option value="${v}" ${horseLook()===v?"selected":""}>${t}</option>`).join("")}</select></label>
    <label>Scenery <select id="sceneryCtl" onchange="setScenery(this.value)">${[["auto","Auto"],["full","Full"],["less","Less"],["none","None"]].map(([v,l])=>`<option value="${v}" ${(LAY.scenery||"auto")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
    <label><input type="checkbox" ${UI.showFurlongBadge?"checked":""} onchange="setFurlongBadge(this.checked)"> My current furlong · training / rank</label><label>Badge size <input type="range" min="20" max="56" step="2" value="${UI.furlongBadgeSize||32}" oninput="setFurlongBadgeSize(this.value)"> <span id="furlongBadgeSizeValue">${UI.furlongBadgeSize||32}px</span></label>
    <label>Race view <select onchange="setAppearance(this.value)"><option value="current" ${APPEARANCE==="current"?"selected":""}>Current</option><option value="stableking" ${APPEARANCE==="stableking"?"selected":""}>Full-width StableKing-style</option></select></label><button class="sec" id="fsbtn" onclick="toggleFullscreen()">⛶ Full screen</button>${host?`<button id="raceOverlayGo" type="button" onclick="enterRaceFullscreen();vCmd('go')">🏁 Start race</button>`:`<span id="raceOverlayWait">Waiting for the host to start</span>`}<span id="raceOverlayFinished">Race finished · tap ← Back to see results</span><button class="sec" id="raceOnlyBtn" aria-pressed="false" onclick="toggleRaceOnlyView()">🏇 Watch race full screen</button>${host?`<button class="sec" id="backToSetup" type="button" onclick="backToSetup()">⚙️ Back to race setup</button>`:""}<button class="sec" onclick="centerRaceView()">↔ Center race field</button><span id="fsnote" class="mut"></span> <span class="mut">(drag the track left/right to look around; center returns to the race)</span></div>
@@ -820,8 +822,9 @@ const REAL_CLOTHS=[["#d32027","#fff"],["#f4f4f0","#111"],["#1f56c4","#fff"],["#f
   ["#f07c14","#111"],["#f28cc0","#111"],["#2bb8b0","#111"],["#7a2f9e","#fff"],["#9a9a9a","#c8102e"],["#9bd13c","#111"],
   ["#7a4a24","#fff"],["#7a1830","#f5d10f"],["#c8b48a","#111"],["#8fc4ec","#c8102e"]];
 const REAL_MASTER={};const REAL_SPRITES=new Map();
-// Horse look: "drive" (realistic, jockey driving hard: the default), "real" (realistic, sitting quiet) or "classic" GIFs.
-function horseLook(){const v=LAY.horseLook||(LAY.horseStyle==="classic"?"classic":"drive");return REAL_GEO[v]||v==="classic"?v:"drive"}
+// Horse look: "push" (realistic; a horse switches to the driving frames only while it pushes: the default),
+// "calm" (realistic, never driving) or "classic" GIFs.
+function horseLook(){const v=LAY.horseLook||(LAY.horseStyle==="classic"?"classic":"push");return ["push","calm","classic"].includes(v)?v:"push"}
 function realHorses(){return horseLook()!=="classic"}
 // the near arm: shoulder (246,37) down to the elbow (258,60), then forward to the hands (281,67)
 function realSeg(x,y,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)}
@@ -858,7 +861,7 @@ function buildRealFrame(f,t,G){const [sx,sy]=G.shift[t]||[0,0];const W=REAL_W,H=
     const t=silk[i];if(!t)continue;const b=box[t]||(box[t]={x0:x,x1:x,y0:y,y1:y});if(x<b.x0)b.x0=x;if(x>b.x1)b.x1=x;if(y<b.y0)b.y0=y;if(y>b.y1)b.y1=y;const k=i*4;vals[t].push(Math.max(f[k],f[k+1],f[k+2]))}
   const mid=vals.map(v=>{if(!v.length)return 1;v.sort((a,b)=>a-b);return v[v.length>>1]||1});
   return {coat:{zone,dist,top,right,pollX,pollY,w:W,bodyMid:bv[bv.length>>1]||150,tailMid:tv[tv.length>>1]||150,src:f},silk:{part:silk,box,mid,src:f},cloth,clothBox:cb,src:f}}
-function realSprite(number,silks,coat,look=horseLook()){const key=look+"|"+number+"|"+JSON.stringify(silks)+"|"+JSON.stringify(coat);if(REAL_SPRITES.has(key))return REAL_SPRITES.get(key);
+function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"+JSON.stringify(silks)+"|"+JSON.stringify(coat);if(REAL_SPRITES.has(key))return REAL_SPRITES.get(key);
   const p=(async()=>{const M=await realMaster(look),sheet=document.createElement("canvas");sheet.width=REAL_W*REAL_FRAMES;sheet.height=REAL_H;const ctx=sheet.getContext("2d"),[clothHex,numHex]=REAL_CLOTHS[(number-1)%REAL_CLOTHS.length],cc=[1,3,5].map(i=>parseInt(clothHex.slice(i,i+2),16));
     for(let t=0;t<REAL_FRAMES;t++){const F=M[t],px=new Uint8ClampedArray(F.src);paintHorseCoat(px,REAL_W,F.coat,coat);paintJockeySilks(px,REAL_W,F.silk,silks);
       for(let i=0;i<F.cloth.length;i++){if(!F.cloth[i])continue;const k=i*4,sh=Math.max(.62,Math.min(1.04,(.299*F.src[k]+.587*F.src[k+1]+.114*F.src[k+2])/228));for(let j=0;j<3;j++)px[k+j]=Math.min(255,cc[j]*sh)}
@@ -874,7 +877,8 @@ function showSheet(box,sp){if(!box)return;let el=box.querySelector(".hsheet");if
 // Players' runners: their chosen default horse with their silks, numbered for their lane.
 function applyRunnerSprites(v){document.body.classList.toggle("real-horses",realHorses());
   if(realHorses()){v.hs.forEach((hz,i)=>{const lane=i+1,design=Number(hz.horse_design)||designForLane(lane),coat=cleanHorseCoat(hz.horse_coat)||REAL_DESIGN_COATS[(design-1)%12],silks=hz.silks||REAL_LANE_SILKS[(lane-1)%12];
-    realSprite(lane,silks,coat).then(sp=>{if(V!==v||!realHorses())return;showSheet($("#L"+i)?.querySelector(".hsprite"),sp)}).catch(()=>{})});return}
+    realSprite(lane,silks,coat,"real").then(sp=>{if(V!==v||!realHorses())return;const L=$("#L"+i);if(L)L._calm=sp;showSheet(L?.querySelector(".hsprite"),sp);
+      if(horseLook()==="push")realSprite(lane,silks,coat,"drive").then(d=>{if(V===v&&L)L._drive=d}).catch(()=>{})}).catch(()=>{})});return}
   v.hs.forEach((hz,i)=>{if(hz.ai)return;const lane=i+1,coat=cleanHorseCoat(hz.horse_coat),design=Number(hz.horse_design)||designForLane(lane);if(!hz.silks&&!coat&&design===designForLane(lane))return;
   runnerSprite(design,lane,hz.silks||null,coat).then(sp=>{if(V!==v)return;showSheet($("#L"+i)?.querySelector(".hsprite"),sp)}).catch(()=>{})})}
 function vLayout(){if(!V)return;const requested=LAY.size/100;let hh,gap,top;
