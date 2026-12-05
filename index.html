@@ -527,6 +527,7 @@ function viewHtml(R){let y=0;const look=TRACK_LOOKS[R?.track]||TRACK_LOOKS[S?.tr
    <label>Space between horses <input type="range" id="gpr" min="6" max="90" value="${LAY.gap??autoGap(R.horses.length)}" oninput="setLay('gap',this.value)"> <input type="number" id="gpn" min="6" max="90" value="${LAY.gap??autoGap(R.horses.length)}" oninput="setLay('gap',this.value)">px</label>
    <label><input type="checkbox" ${LAY.names?"checked":""} onchange="LAY.names=this.checked;lsSet('frLay2',LAY);vLayout()"> names</label><button class="sec" type="button" onclick="autoLaySpacing()">↺ Auto spacing</button>
    <label>Horses <select id="horseStyleCtl" onchange="setHorseStyle(this.value)">${[["calm","Realistic"],["classic","Classic"],["mixed","Half & half (to compare)"]].map(([v,t])=>`<option value="${v}" ${horseLook()===v?"selected":""}>${t}</option>`).join("")}</select></label>
+   <label title="Which jockey rides the realistic horses">Jockey <select onchange="setJockeyStyle(this.value)">${[["new","New jockey"],["classic","Classic jockey"]].map(([v,t])=>`<option value="${v}" ${jockeyStyle()===v?"selected":""}>${t}</option>`).join("")}</select></label>
    <label title="How big the jockey on the realistic horses is">Jockey size <input type="range" min="70" max="140" step="5" value="${jockeyPct()}" oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="setJockeySize(this.value)"> <b>${jockeyPct()}%</b></label>
    <label>Rails <select onchange="setRail(this.value)">${RAILS.map(([v,t])=>`<option value="${v}" ${railStyle()===v?"selected":""}>${t}</option>`).join("")}</select></label>
    <label>Scenery <select id="sceneryCtl" onchange="setScenery(this.value)">${[["auto","Auto"],["full","Full"],["less","Less"],["none","None"]].map(([v,l])=>`<option value="${v}" ${(LAY.scenery||"auto")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
@@ -1057,11 +1058,11 @@ function ride9Poses(pct=100){if(RIDE9_POSES[pct])return RIDE9_POSES[pct];RIDE9_P
       let ty=h;for(let i=0;i<w*h;i++)if(d[i*4+3]>40){ty=Math.floor(i/w);break}
       out.push({w,h,d,ty,silk:{part,box,mid,src:d},x:RIDE9.at[0]-RIDE9.heel[0]*s,y:RIDE9.at[1]-RIDE9.heel[1]*s})}
     return out});RIDE9_POSES[pct].catch(()=>{delete RIDE9_POSES[pct]});return RIDE9_POSES[pct]}
-function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"+JSON.stringify(silks)+"|"+JSON.stringify(coat)+"|"+jockeyPct();if(REAL_SPRITES.has(key))return REAL_SPRITES.get(key);
+function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"+JSON.stringify(silks)+"|"+JSON.stringify(coat)+"|"+jockeyPct()+"|"+jockeyStyle();if(REAL_SPRITES.has(key))return REAL_SPRITES.get(key);
   const p=(async()=>{const M=await realMaster(look),top=(REAL_GEO[look]||{}).top||0,sheet=document.createElement("canvas");sheet.width=REAL_W*REAL_FRAMES;sheet.height=REAL_H+top;const ctx=sheet.getContext("2d"),[clothHex,numHex]=REAL_CLOTHS[(number-1)%REAL_CLOTHS.length],cc=[1,3,5].map(i=>parseInt(clothHex.slice(i,i+2),16));
     // like the classic GIF, one jockey picture rides in every frame (frame 1's), so he never changes shape
     const G=REAL_GEO[look]||{},hold=t=>(G.hold||[])[t]||[0,0];let J0=null;
-    let RP9=null,J9=[],pad=0;if(G.hold&&!LAY.oldJockey)try{RP9=(await ride9Poses(jockeyPct())).map(P=>{const d=new Uint8ClampedArray(P.d);paintJockeySilks(d,P.w,P.silk,silks);const cv=document.createElement("canvas");cv.width=P.w;cv.height=P.h;cv.getContext("2d").putImageData(new ImageData(d,P.w,P.h),0,0);return {...P,d,cv}})
+    let RP9=null,J9=[],pad=0,P9=null;if(G.hold&&!LAY.oldJockey)try{P9=jockeyStyle()==="classic"?await classicRidePoses(jockeyPct()):await ride9Poses(jockeyPct());RP9=P9.map(P=>{const d=new Uint8ClampedArray(P.d);paintJockeySilks(d,P.w,P.silk,silks);const cv=document.createElement("canvas");cv.width=P.w;cv.height=P.h;cv.getContext("2d").putImageData(new ImageData(d,P.w,P.h),0,0);return {...P,d,cv}})
       // a big jockey reaches above the horse's picture: the sheet gets room on top (the horse stays where it is)
       pad=Math.max(0,...RP9.map(P=>Math.ceil(-(Math.round(P.y)+P.ty))+2));if(pad){sheet.height=REAL_H+top+pad}}catch(e){RP9=null}
     let RP=null,BEND=[];if(G.hold&&!LAY.oldJockey)try{RP=(await ridePoses()).map(P=>{const d=new Uint8ClampedArray(P.d);paintJockeySilks(d,P.w,P.silk,silks);return {...P,d}})
@@ -1069,7 +1070,7 @@ function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"
       const ny=M.map((F,t)=>{const z=F.coat.zone;let nx=0,y0=0;for(let i=0;i<z.length;i++){if(!z[i])continue;const x=i%REAL_W;if(x>nx){nx=x;y0=(i-x)/REAL_W}}return y0+hold(t)[1]}),lo=Math.min(...ny),hi=Math.max(...ny);
       BEND=ny.map(y=>hi>lo?(hi-y)/(hi-lo):0);
       // which jockey frame rides each horse frame: the shift that best lines up this horse's head heights with the classic horse's
-      if(RP9){const cn=RIDE9.classicNose,cl=Math.min(...cn),ch=Math.max(...cn),hn=cn.map(v=>(v-cl)/(ch-cl)),rn=ny.map(y=>hi>lo?(y-lo)/(hi-lo):0);let best=0,bs=1e9;
+      if(RP9){const cn=P9.nose||RIDE9.classicNose,cl=Math.min(...cn),ch=Math.max(...cn),hn=cn.map(v=>(v-cl)/(ch-cl)),rn=ny.map(y=>hi>lo?(y-lo)/(hi-lo):0);let best=0,bs=1e9;
         for(let k=0;k<9;k++){let e=0;for(let t=0;t<9;t++)e+=(rn[t]-hn[(t+k)%9])**2;if(e<bs){bs=e;best=k}}J9=ny.map((_,t)=>(t+best)%9)}}catch(e){RP=null}
     for(let t=0;t<REAL_FRAMES;t++){const F=M[t],px=new Uint8ClampedArray(F.src);paintHorseCoat(px,REAL_W,F.coat,coat);paintJockeySilks(px,REAL_W,F.silk,silks);
       // the arm gets a thin dark edge where it lies over the jacket or the breeches, as in the classic picture, so it reads as an arm
@@ -1127,6 +1128,30 @@ function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"
     const url=await new Promise((res,rej)=>sheet.toBlob(b=>b?res(URL.createObjectURL(b)):rej(new Error("Could not build the horse picture")),"image/png"));
     return {url,frames:REAL_FRAMES,ms:REAL_MS,anim:realAnimation(REAL_MS),w:REAL_W,h:REAL_H+top+pad,top:top+pad,sheet}})();
   p.catch(()=>REAL_SPRITES.delete(key));REAL_SPRITES.set(key,p);return p}
+function jockeyStyle(){return LAY.jockeyStyle==="classic"?"classic":"new"}
+function setJockeyStyle(v){LAY.jockeyStyle=v==="classic"?"classic":"new";lsSet("frLay2",LAY);if(V)setHorseStyle(horseLook());if(typeof updateLookPreview==="function"&&$("#lookPreview"))updateLookPreview()}
+// The classic jockey, cut out of the classic horse picture (design 7, whose silks the game already finds): every pixel that is
+// not the horse's coat, grown out from his silks, so his face, boots, hands and goggles come too. Each of the 9 frames
+// keeps its own pose, so he moves exactly as in the classic race; the heel sits where the new jockey's heel sits.
+let CLASSIC_RIDE={};
+function classicRidePoses(pct=100){if(CLASSIC_RIDE[pct])return CLASSIC_RIDE[pct];
+  CLASSIC_RIDE[pct]=Promise.all([gifData(7),silkMaster(),coatMaster()]).then(([g,sm,coats])=>{const W=g.w,H=g.h,n=W*H,s=pct/100,out=[],nose=[];
+    for(let f=0;f<g.frames.length;f++){const fr=g.frames[f],sp=sm.frames[f].part,zone=coats[f%coats.length].zone,mask=new Uint8Array(n),st=[];let X0=W,X1=0,Y0=H,Y1=0;
+      for(let i=0;i<n;i++)if(sp[i]&&fr[i*4+3]>=128){mask[i]=1;st.push(i);const x=i%W,y=(i-x)/W;X0=Math.min(X0,x);X1=Math.max(X1,x);Y0=Math.min(Y0,y);Y1=Math.max(Y1,y)}
+      const ok=i=>{if(mask[i]||fr[i*4+3]<128||zone[i])return false;const x=i%W,y=(i-x)/W;if(x<X0-12||x>X1+10||y<Y0-14||y>Y1+30)return false;const h=pixelHue(fr[i*4],fr[i*4+1],fr[i*4+2]);return !(h>=70&&h<=170)};
+      while(st.length){const p=st.pop(),x=p%W;for(const q of [x>0?p-1:-1,x<W-1?p+1:-1,p-W,p+W])if(q>=0&&q<n&&ok(q)){mask[q]=1;st.push(q)}}
+      let x0=W,x1=0,y0=H,y1=0;for(let i=0;i<n;i++)if(mask[i]){const x=i%W,y=(i-x)/W;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+      let hx=0,hn=0;for(let y=y1-2;y<=y1;y++)for(let x=x0;x<=x1;x++)if(mask[y*W+x]){hx+=x;hn++}hx=hn?hx/hn:(x0+x1)/2;
+      const cw=x1-x0+1,ch=y1-y0+1,src=document.createElement("canvas");src.width=cw;src.height=ch;const sd=new ImageData(cw,ch);
+      for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const i=(y+y0)*W+x+x0;if(!mask[i])continue;const k=i*4,o=(y*cw+x)*4;sd.data[o]=fr[k];sd.data[o+1]=fr[k+1];sd.data[o+2]=fr[k+2];sd.data[o+3]=255}
+      src.getContext("2d").putImageData(sd,0,0);const w=Math.max(1,Math.round(cw*s)),h=Math.max(1,Math.round(ch*s)),c=document.createElement("canvas");c.width=w;c.height=h;const cg=c.getContext("2d",{willReadFrequently:true});cg.imageSmoothingQuality="high";cg.drawImage(src,0,0,w,h);
+      const d=cg.getImageData(0,0,w,h).data,part=new Uint8Array(w*h);for(let i=0;i<w*h;i++){if(d[i*4+3]<40)continue;const X=Math.min(cw-1,Math.floor(((i%w)+.5)/s)),Y=Math.min(ch-1,Math.floor((Math.floor(i/w)+.5)/s));part[i]=sp[(Y+y0)*W+X+x0]||0}
+      const box=[null,null,null,null,null],vals=[[],[],[],[],[]];for(let i=0;i<w*h;i++){const t=part[i];if(!t)continue;const x=i%w,y=(i-x)/w,b=box[t]||(box[t]={x0:x,x1:x,y0:y,y1:y});b.x0=Math.min(b.x0,x);b.x1=Math.max(b.x1,x);b.y0=Math.min(b.y0,y);b.y1=Math.max(b.y1,y);vals[t].push(Math.max(d[i*4],d[i*4+1],d[i*4+2]))}
+      const mid=vals.map(v=>{if(!v.length)return 1;v.sort((a,b)=>a-b);return v[v.length>>1]||1});
+      // the nose: the front-most horse pixel of this frame, used to match the realistic horse's frames to these poses
+      let nx=0,ny=0;for(let i=0;i<n;i++)if(zone[i]){const x=i%W;if(x>nx){nx=x;ny=(i-x)/W}}nose.push(ny);
+      out.push({w,h,d,ty:0,silk:{part,box,mid,src:d},x:RIDE9.at[0]-(hx-x0)*s,y:RIDE9.at[1]-(y1-y0)*s})}
+    out.nose=nose;return out});CLASSIC_RIDE[pct].catch(()=>{delete CLASSIC_RIDE[pct]});return CLASSIC_RIDE[pct]}
 function setJockeySize(v){LAY.jockey=Math.max(70,Math.min(140,Number(v)||100));lsSet("frLay2",LAY);if(V)setHorseStyle(horseLook())}
 function setHorseStyle(v){LAY.horseLook=v;lsSet("frLay2",LAY);document.body.classList.toggle("real-horses",realHorses());if(!V)return;
   document.querySelectorAll(".vlane .hsheet").forEach(e=>e.style.display="none");document.querySelectorAll(".vlane.realrun").forEach(e=>e.classList.remove("realrun"));document.querySelectorAll(".vlane .hsprite img").forEach(e=>e.style.visibility="");applyRunnerSprites(V)}
