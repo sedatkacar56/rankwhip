@@ -384,7 +384,7 @@ function stopRacePan(e){if(!racePanDrag||e.pointerId!==racePanDrag.id)return;rac
 document.addEventListener("pointerup",stopRacePan);document.addEventListener("pointercancel",stopRacePan);
 // StableKing-style packing (measured on a StableKing race): each lane sits about 1/7 of a horse-height
 // (~13px) below the one above, so the whole field forms one tight pack under the upper rail.
-const LANE_STEP=.14,HORSE_MAX_H=114,laneHorseH=n=>Math.min(HORSE_MAX_H,n>1?392/((n-1)*LANE_STEP):HORSE_MAX_H)*(LAY.size/100),autoGap=n=>n<2?40:Math.max(6,Math.min(Math.round(laneHorseH(n)*LANE_STEP),Math.floor(392/(n-1))));
+const LANE_STEP=.14,HORSE_MAX_H=106,laneHorseH=n=>Math.min(HORSE_MAX_H,n>1?392/((n-1)*LANE_STEP):HORSE_MAX_H)*(LAY.size/100),autoGap=n=>n<2?40:Math.max(6,Math.min(Math.round(laneHorseH(n)*LANE_STEP),Math.floor(392/(n-1))));
 function lenTxt(L){if(L<.12)return "a nose";if(L<.2)return "a short head";if(L<.4)return "a neck";const q=Math.round(L*4)/4,w=Math.floor(q),fr=["","¼","½","¾"][Math.round((q-w)*4)];return (w||"")+fr+(q>1?" lengths":" length")}
 const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
 function lanes(R){const a=R.horses.slice();return a.sort((x,y)=>Number(x.start_lane||0)-Number(y.start_lane||0)||(x.ai-y.ai)||x.name.localeCompare(y.name))}
@@ -436,9 +436,13 @@ function raceRiding(v){const now=performance.now();if(v.spdT&&now-v.spdT<250)ret
     // once pushing it keeps on until it is barely faster than the field, so the picture does not flicker
     const need=L._push?(late?1.01:1.03):(late?1.03:1.06),pushing=running&&(L.dataset.power==="whip"||L.dataset.power==="spur"||ratio>need);L._push=pushing;L.classList.toggle("whipping",pushing);
     // only a horse that is pushing shows the driving frames; the frame keeps its place in the stride when the picture swaps
-    // pushing horses swing the whip in the picture; the fastest of the field drives for the line instead
-    if(el&&L._calm){const push=horseLook()==="push",want=pushing&&push&&i===fastest&&L._drive?L._drive:pushing&&push&&L._whip?L._whip:L._calm;
-      if(el._sprite!==want&&el.style.display!=="none")setSheetPicture(el,want);L.classList.toggle("driving",want===L._drive);L.classList.toggle("whipsprite",want===L._whip)}})}
+    // which picture: chosen at the end of each stride (ridingPicture), so a swap never cuts a stroke in half
+    L._kind=pushing&&horseLook()==="push"?(i===fastest?"drive":"whip"):"calm";if(el&&L._calm&&!el._sprite)ridingPicture(L,el)})}
+// A pushing horse gets one whip stroke, then two strides of riding on, then the next stroke; the fastest drives for the line.
+function ridingPicture(L,el){if(!L._calm||el.style.display==="none")return;L._stride=(L._stride||0)+1;
+  const kind=L._kind||"calm";if(kind==="whip"&&L._wasKind!=="whip")L._stride=0;L._wasKind=kind;
+  const want=kind==="drive"&&L._drive?L._drive:kind==="whip"&&L._whip&&L._stride%3===0?L._whip:L._calm;
+  if(el._sprite!==want)setSheetPicture(el,want);L.classList.toggle("driving",want===L._drive);L.classList.toggle("whipsprite",!!L._whip||want===L._drive)}
 // Race ground (the going): one 2518x358 picture covering stage rows 250-608 in place of strips 4-6.
 const RACE_GROUNDS={hard:{name:"Hard",img:"assets/backgrounds/ground-hard.jpg",print:"rgba(90,80,40,.22)",rim:"rgba(170,160,100,.18)",clod:"#8a9a4a",clods:0.1},
   firm:{name:"Firm",img:"assets/backgrounds/ground-firm.jpg",print:"rgba(70,58,28,.38)",rim:"rgba(150,140,90,.25)",clod:"#6b8f3a",clods:0.25},
@@ -801,7 +805,7 @@ function runnerSprite(design,number,silks,coat){coat=cleanHorseCoat(coat);design
 // Each frame is mapped once into coat zones and silk parts by position (the jockey sits in the same place in every
 // frame), so the existing coat and silks painters colour it for every runner. The saddle cloth gets the American
 // post-position colour and the runner's number.
-const REAL_FRAMES=9,REAL_W=400,REAL_H=250,REAL_MS=630;// one stride, the same as the classic horse
+const REAL_FRAMES=9,REAL_W=400,REAL_H=250,REAL_MS=540;// one stride, the same as the classic horse
 // Same poses as the classic gallop, so every frame is shown for the same time (70 ms) like the classic GIFs.
 const REAL_FRAME_CHANGE=[1,1,1,1,1,1,1,1,1];
 // The rise and fall (and the head reaching forward) now come from placing each frame like the classic one,
@@ -816,7 +820,7 @@ const REAL_GEO={
     x1:292,body:256,capY:46,capX:256,headY:52,arm:[245,56,264,65,290,74],armR:7,waist:[52,205,.35,200,47],low:[246,80,.3]},
   // whipping: the jockey sits a little further forward and lower, rein hand at (294,79); the whip arm swings back to x 175,
   // and the sheet has 60 rows above the cell for the raised whip
-  whip:{sheet:"assets/horse-realistic-whip-sheet.png?v=2",top:60,shift:[[8.2,-4],[-3,2],[-8.5,3.2],[-6,-.8],[0,0],[-1,0],[-8.5,3.2],[-8.3,3],[-1,-1]],
+  whip:{sheet:"assets/horse-realistic-whip-sheet.png?v=3",top:60,shift:[[8.2,0],[-3,2],[-8.5,3.2],[-6,-.8],[0,0],[-1,0],[-8.5,3.2],[-8.3,3],[-1,1]],
     x0:165,x1:300,body:288,capY:41,capX:273,headY:44,arm:[268,47,277,70,294,79],armR:7,waist:[54,218,.4,223,48],low:[280,88,.44],back:[[205,60],[222,80]]}};
 function realAnimation(ms){const name="hgallopReal";if(!SHEET_KEYFRAMES.has(name)){SHEET_KEYFRAMES.add(name);const tot=REAL_FRAME_CHANGE.reduce((a,b)=>a+b,0),N=REAL_FRAME_CHANGE.length;let at=0,k="";
     REAL_FRAME_CHANGE.forEach((d,i)=>{if(!d)return;k+=`${(at/tot*100).toFixed(2)}%{background-position:${(i/(N-1)*100).toFixed(3)}% 0;animation-timing-function:steps(1,end)}`;at+=d});
@@ -891,7 +895,8 @@ function setHorseStyle(v){LAY.horseLook=v;lsSet("frLay2",LAY);document.body.clas
   document.querySelectorAll(".vlane .hsheet").forEach(e=>e.style.display="none");document.querySelectorAll(".vlane .hsprite img").forEach(e=>e.style.visibility="");applyRunnerSprites(V)}
 // a sheet with room above the cell (the raised whip) reaches above the box; the horse stays in the same place
 function setSheetPicture(el,sp){el.style.backgroundImage=`url("${sp.url}")`;const top=sp.top||0;el.style.top=top?`${-top/REAL_H*100}%`:"";el.style.height=top?`${(REAL_H+top)/REAL_H*100}%`:"";el.style.bottom=top?"auto":"";el._sprite=sp}
-function showSheet(box,sp){if(!box)return;let el=box.querySelector(".hsheet");if(!el){el=document.createElement("div");el.className="hsheet";el.setAttribute("aria-hidden","true");box.appendChild(el)}setSheetPicture(el,sp);el.style.backgroundSize=`${sp.frames*100}% 100%`;el.style.animation=sp.anim||sheetAnimation(sp.frames,sp.ms);el._sprite=sp;el.style.display="block";const img=box.querySelector("img");if(img)img.style.visibility="hidden"}
+function showSheet(box,sp){if(!box)return;let el=box.querySelector(".hsheet");if(!el){el=document.createElement("div");el.className="hsheet";el.setAttribute("aria-hidden","true");box.appendChild(el);
+    el.addEventListener("animationiteration",()=>{const L=el.closest(".vlane");if(L&&realHorses())ridingPicture(L,el)})}setSheetPicture(el,sp);el.style.backgroundSize=`${sp.frames*100}% 100%`;el.style.animation=sp.anim||sheetAnimation(sp.frames,sp.ms);el._sprite=sp;el.style.display="block";const img=box.querySelector("img");if(img)img.style.visibility="hidden"}
 // Players' runners: their chosen default horse with their silks, numbered for their lane.
 function applyRunnerSprites(v){document.body.classList.toggle("real-horses",realHorses());
   if(realHorses()){v.hs.forEach((hz,i)=>{const lane=i+1,design=Number(hz.horse_design)||designForLane(lane),coat=cleanHorseCoat(hz.horse_coat)||REAL_DESIGN_COATS[(design-1)%12],silks=hz.silks||REAL_LANE_SILKS[(lane-1)%12];
