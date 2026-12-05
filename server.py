@@ -120,7 +120,7 @@ def clean_silks(value):
     if not isinstance(value, dict):
         raise Err("Choose a valid silks design.")
     fields = {"jacket": (1, 24), "sleeves": (1, 24), "trousers": (1, 24), "cap": (1, 24),
-              "jacket_pattern": (0, 9), "jacket_second": (0, 24),
+              "jacket_pattern": (0, 19), "jacket_second": (0, 24),
               "cap_pattern": (0, 5), "cap_second": (0, 24)}
     out = {}
     for key, (minimum, maximum) in fields.items():
@@ -212,12 +212,16 @@ def weather_for_ground(ground, rnd=random):
     return rnd.choices(["sunny", "cloudy"], [75, 25])[0]
 HORSE_COAT_CHOICES = {
     "body": {"bay", "darkbay", "chestnut", "liver", "black", "grey", "dapple", "white",
-             "palomino", "buckskin", "dun", "redroan", "blueroan"},
+             "palomino", "buckskin", "dun", "redroan", "blueroan",
+             "sealbrown", "cremello", "champagne", "fleabitten", "bayroan", "rosegrey"},
     "mane": {"black", "brown", "flaxen", "silver", "same"},
     "legs": {"body", "black"},
     "socks": {"none", "socks", "stockings"},
     "face": {"none", "star", "stripe", "blaze"},
+    "pattern": {"none", "leopard", "blanket", "tobiano", "overo", "sabino"},
 }
+# parts added later may be missing from coats saved before them: they take this value
+HORSE_COAT_OPTIONAL = {"pattern": "none"}
 
 
 def clean_horse_coat(value):
@@ -228,7 +232,7 @@ def clean_horse_coat(value):
         raise Err("Choose a valid horse coat.")
     out = {}
     for key, allowed in HORSE_COAT_CHOICES.items():
-        item = value.get(key)
+        item = value.get(key, HORSE_COAT_OPTIONAL.get(key))
         if item not in allowed:
             raise Err("Horse coat colours are outside the allowed natural choices.")
         out[key] = item
