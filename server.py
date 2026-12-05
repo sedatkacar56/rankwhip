@@ -168,6 +168,8 @@ RACE_TRACK_LOOKS = ["classic", "bluegrass", "goldenpalms", "spasprings", "coralb
                     "silvermirage", "smokymountain", "olddominion", "riverboat", "palmetto",
                     "bigsky", "aloha", "baycolony", "greatlakes"]  # background looks; the running surface is the same on all
 RACE_TRACKS = set(RACE_TRACK_LOOKS) | {"random"}  # "random" picks a new look for every race
+RACE_GROUND_LOOKS = ["firm", "heavy"]  # the going shown under the horses; looks only, never changes scoring
+RACE_GROUNDS = set(RACE_GROUND_LOOKS) | {"random"}
 HORSE_COAT_CHOICES = {
     "body": {"bay", "darkbay", "chestnut", "liver", "black", "grey", "dapple", "white",
              "palomino", "buckskin", "dun", "redroan", "blueroan"},
@@ -670,7 +672,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), ground=room.get("ground", "firm"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1129,6 +1131,10 @@ def api(path, d):
             if d["track"] not in RACE_TRACKS:
                 raise Err("Choose one of the available tracks.")
             room["track"] = d["track"]
+        if "ground" in d:
+            if d["ground"] not in RACE_GROUNDS:
+                raise Err("Choose one of the available grounds.")
+            room["ground"] = d["ground"]
         room["distance"], room["ai"] = D, ai
         room["ai_categories"] = categories
         if category_changed:
@@ -1271,6 +1277,8 @@ def api(path, d):
         room["result"] = simulate(room["distance"], entries, rnd)
         chosen_track = room.get("track", "classic")
         room["result"]["track"] = random.choice(RACE_TRACK_LOOKS) if chosen_track == "random" else chosen_track
+        chosen_ground = room.get("ground", "firm")
+        room["result"]["ground"] = random.choice(RACE_GROUND_LOOKS) if chosen_ground == "random" else chosen_ground
         # Give every runner a unique, shared starting lane for this race.  This
         # changes only its top-to-bottom track position, never race scoring.
         lane_order = list(range(1, len(room["result"]["horses"]) + 1))
