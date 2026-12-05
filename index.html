@@ -810,7 +810,7 @@ const REAL_GEO={
   real:{sheet:"assets/horse-realistic-sheet.png?v=2",shift:[[-1.8,0],[-4,1],[-5.5,3.2],[-3,.2],[0,0],[-3,0],[-5.5,3.2],[-5.3,5],[-1,1]],
     x1:284,body:270,capY:26,capX:255,headY:30,arm:[250,35,259,58,276,67],armR:7,waist:[42,200,.4,205,36],low:[262,80,.44]},
   // the driving finish: flatter, lower jockey, arms pushed along the neck to the hands at (290,74)
-  drive:{sheet:"assets/horse-realistic-drive-sheet.png?v=2",shift:[[-4.8,1],[-6,1],[-5.5,3.2],[-1,.2],[0,0],[-7,1],[-5.5,4.2],[-4.3,5],[-1,2]],
+  drive:{sheet:"assets/horse-realistic-drive-sheet.png?v=3",shift:[[-4.8,-1.4],[-6,-3.8],[-5.5,4.8],[-1,1.8],[0,0],[-7,-4.6],[-5.5,1],[-4.3,5.8],[-1,-6.8]],
     x1:292,body:256,capY:46,capX:256,headY:52,arm:[245,56,264,65,290,74],armR:7,waist:[52,205,.35,200,47],low:[246,80,.3]}};
 function realAnimation(ms){const name="hgallopReal";if(!SHEET_KEYFRAMES.has(name)){SHEET_KEYFRAMES.add(name);const tot=REAL_FRAME_CHANGE.reduce((a,b)=>a+b,0),N=REAL_FRAME_CHANGE.length;let at=0,k="";
     REAL_FRAME_CHANGE.forEach((d,i)=>{if(!d)return;k+=`${(at/tot*100).toFixed(2)}%{background-position:${(i/(N-1)*100).toFixed(3)}% 0;animation-timing-function:steps(1,end)}`;at+=d});
