@@ -771,18 +771,16 @@ function runnerSprite(design,number,silks,coat){coat=cleanHorseCoat(coat);design
     return {url,frames:N,ms:base.total,w,h,sheet}})();
   p.catch(()=>SPRITE_PROMISES.delete(key));SPRITE_PROMISES.set(key,p);return p}
 // ===== Realistic horses (Adjust: Horses) =====
-// One painted white horse with a white-silked jockey (assets/horse-realistic-sheet.png, 9 gallop frames of 400x250).
+// One painted white horse with a white-silked jockey (assets/horse-realistic-sheet.png: the classic horse's own 9 gallop poses repainted, each frame placed where the classic frame sits).
 // Each frame is mapped once into coat zones and silk parts by position (the jockey sits in the same place in every
 // frame), so the existing coat and silks painters colour it for every runner. The saddle cloth gets the American
 // post-position colour and the runner's number.
-const REAL_SHEET="assets/horse-realistic-sheet.png",REAL_FRAMES=9,REAL_W=400,REAL_H=250,REAL_MS=430;// one stride; faster than the classic 630 ms because this stride sweeps the legs much further
-// The 9 drawn frames are not evenly spaced (the legs jump while stretching, then barely move while gathering), so each
-// frame is shown for a time matching how much the horse changes to the next one: the legs then move at an even speed.
-// 0 = skipped: frame 4 is the painted "flying gallop" (all legs stretched out in the air), a pose real horses never make.
-const REAL_FRAME_CHANGE=[36,29,36,0,22,16,14,19,22];
-// The drawn horse and jockey stay at one height; real (and classic) runners rise and fall twice per stride.
-// Pixels down per frame, the classic horse's back-line bounce started from this horse's airborne frame (4).
-const REAL_FRAME_BOB=[4,2,-4,-3,2,5,1,-4,-1];
+const REAL_SHEET="assets/horse-realistic-sheet.png",REAL_FRAMES=9,REAL_W=400,REAL_H=250,REAL_MS=630;// one stride, the same as the classic horse
+// Same poses as the classic gallop, so every frame is shown for the same time (70 ms) like the classic GIFs.
+const REAL_FRAME_CHANGE=[1,1,1,1,1,1,1,1,1];
+// The rise and fall (and the head reaching forward) now come from placing each frame like the classic one,
+// so the jockey shifts by these pixels per frame (against frame 5); the jockey and cloth outlines move with it.
+const REAL_FRAME_BOB=[0,0,0,0,0,0,0,0,0],REAL_FRAME_SHIFT=[[-1.8,0],[-4,1],[-5.5,3.2],[-3,.2],[0,0],[-3,0],[-5.5,3.2],[-5.3,5],[-1,1]];
 function realAnimation(ms){const name="hgallopReal";if(!SHEET_KEYFRAMES.has(name)){SHEET_KEYFRAMES.add(name);const tot=REAL_FRAME_CHANGE.reduce((a,b)=>a+b,0),N=REAL_FRAME_CHANGE.length;let at=0,k="";
     REAL_FRAME_CHANGE.forEach((d,i)=>{if(!d)return;k+=`${(at/tot*100).toFixed(2)}%{background-position:${(i/(N-1)*100).toFixed(3)}% 0;animation-timing-function:steps(1,end)}`;at+=d});
     k+=`100%{background-position:100% 0}`;const st=document.createElement("style");st.textContent=`@keyframes ${name}{${k}}`;document.head.appendChild(st)}return `${name} ${ms}ms infinite`}
@@ -806,18 +804,18 @@ let REAL_MASTER=null;const REAL_SPRITES=new Map();
 function realHorses(){return (LAY.horseStyle||"real")==="real"}
 // the near arm: shoulder (246,37) down to the elbow (258,60), then forward to the hands (281,67)
 function realSeg(x,y,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)}
-function realArm(x,y){return Math.min(realSeg(x,y,246,37,258,60),realSeg(x,y,258,60,281,67))<7}
+function realArm(x,y){return Math.min(realSeg(x,y,250,35,259,58),realSeg(x,y,259,58,276,67))<7}
 // breeches: below the waist line that runs from the seat (195,44) forward to the knee
-function realThigh(x,y){return y>44+(x-195)*.3||(x<200&&y>40)}
-function realJockeyLimit(x){return x<256?79:80-(x-255)*.49}
-function realMaster(){if(!REAL_MASTER){REAL_MASTER=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("realistic horse missing"));im.src=REAL_SHEET}).then(im=>{const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);const out=[];for(let t=0;t<REAL_FRAMES;t++)out.push(buildRealFrame(g.getImageData(t*REAL_W,0,REAL_W,REAL_H).data));return out});REAL_MASTER.catch(()=>{REAL_MASTER=null})}return REAL_MASTER}
-function buildRealFrame(f){const W=REAL_W,H=REAL_H,n=W*H,lum=k=>.299*f[k]+.587*f[k+1]+.114*f[k+2],N8=[-1,1,-W,W,-W-1,-W+1,W-1,W+1];
+function realThigh(x,y){return y>42+(x-200)*.4||(x<205&&y>36)}
+function realJockeyLimit(x){return x<262?80:80-(x-262)*.44}
+function realMaster(){if(!REAL_MASTER){REAL_MASTER=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("realistic horse missing"));im.src=REAL_SHEET}).then(im=>{const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);const out=[];for(let t=0;t<REAL_FRAMES;t++)out.push(buildRealFrame(g.getImageData(t*REAL_W,0,REAL_W,REAL_H).data,t));return out});REAL_MASTER.catch(()=>{REAL_MASTER=null})}return REAL_MASTER}
+function buildRealFrame(f,t){const [sx,sy]=REAL_FRAME_SHIFT[t]||[0,0];const W=REAL_W,H=REAL_H,n=W*H,lum=k=>.299*f[k]+.587*f[k+1]+.114*f[k+2],N8=[-1,1,-W,W,-W-1,-W+1,W-1,W+1];
   const silk=new Uint8Array(n),part=new Uint8Array(n),cloth=new Uint8Array(n),hoof=new Uint8Array(n);// silk: 1 jacket, 2 sleeves, 3 trousers, 4 cap; part: 1 coat, 3 tail
-  for(let i=0;i<n;i++){const k=i*4;if(f[k+3]<110)continue;const x=i%W,y=(i-x)/W,l=lum(k),mx=Math.max(f[k],f[k+1],f[k+2]),mn=Math.min(f[k],f[k+1],f[k+2]);
-    if(x>=184&&x<=284&&y<realJockeyLimit(x)&&(x<272||realArm(x,y)||y<34)){if(l<85||f[k]-f[k+2]>22)continue;silk[i]=y<30&&x>=246?4:realArm(x,y)?2:realThigh(x,y)?3:1;continue}
-    if(x>=184&&x<=258&&y<=124&&l>190&&mx-mn<20){cloth[i]=2;continue}
+  for(let i=0;i<n;i++){const k=i*4;if(f[k+3]<110)continue;const X=i%W,Y=(i-X)/W,x=X-sx,y=Y-sy,l=lum(k),mx=Math.max(f[k],f[k+1],f[k+2]),mn=Math.min(f[k],f[k+1],f[k+2]);
+    if(x>=190&&x<=284&&y<realJockeyLimit(x)&&(x<270||realArm(x,y)||y<30)){if(l<85||f[k]-f[k+2]>22)continue;silk[i]=y<26&&x>=255?4:realArm(x,y)?2:realThigh(x,y)?3:1;continue}
+    if(x>=180&&x<=252&&y<=128&&l>190&&mx-mn<20){cloth[i]=2;continue}
     if(l<72){if(y>195)hoof[i]=1;continue}
-    part[i]=x<128&&y<150?3:1}
+    part[i]=x<108&&(y<118||x<60)&&y<140?3:1}
   const blobs=(mask,fn)=>{const seen=new Uint8Array(n);for(let i=0;i<n;i++){if(!mask[i]||seen[i])continue;const l=[],st=[i];seen[i]=1;while(st.length){const p=st.pop();l.push(p);for(const d of N8){const q=p+d;if(q>=0&&q<n&&mask[q]&&!seen[q]){seen[q]=1;st.push(q)}}}fn(l)}};
   // the saddle cloth is the biggest light patch under the seat; other light bits there are the horse's shine
   {let big=null;blobs(cloth,l=>{if(!big||l.length>big.length)big=l});for(let i=0;i<n;i++)if(cloth[i]){cloth[i]=0;part[i]=1}if(big)for(const p of big){cloth[p]=1;part[p]=0}}
