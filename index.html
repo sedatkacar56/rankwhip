@@ -778,9 +778,10 @@ function runnerSprite(design,number,silks,coat){coat=cleanHorseCoat(coat);design
 const REAL_SHEET="assets/horse-realistic-sheet.png",REAL_FRAMES=9,REAL_W=400,REAL_H=250,REAL_MS=430;// one stride; faster than the classic 630 ms because this stride sweeps the legs much further
 // The 9 drawn frames are not evenly spaced (the legs jump while stretching, then barely move while gathering), so each
 // frame is shown for a time matching how much the horse changes to the next one: the legs then move at an even speed.
-const REAL_FRAME_CHANGE=[36,29,22,35,22,16,14,19,22];
+// 0 = skipped: frame 4 is the painted "flying gallop" (all legs stretched out in the air), a pose real horses never make.
+const REAL_FRAME_CHANGE=[36,29,36,0,22,16,14,19,22];
 function realAnimation(ms){const name="hgallopReal";if(!SHEET_KEYFRAMES.has(name)){SHEET_KEYFRAMES.add(name);const tot=REAL_FRAME_CHANGE.reduce((a,b)=>a+b,0),N=REAL_FRAME_CHANGE.length;let at=0,k="";
-    REAL_FRAME_CHANGE.forEach((d,i)=>{k+=`${(at/tot*100).toFixed(2)}%{background-position:${(i/(N-1)*100).toFixed(3)}% 0;animation-timing-function:steps(1,end)}`;at+=d});
+    REAL_FRAME_CHANGE.forEach((d,i)=>{if(!d)return;k+=`${(at/tot*100).toFixed(2)}%{background-position:${(i/(N-1)*100).toFixed(3)}% 0;animation-timing-function:steps(1,end)}`;at+=d});
     k+=`100%{background-position:100% 0}`;const st=document.createElement("style");st.textContent=`@keyframes ${name}{${k}}`;document.head.appendChild(st)}return `${name} ${ms}ms infinite`}
 const REAL_DESIGN_COATS=[{body:"bay",mane:"black",legs:"black",socks:"none",face:"none"},{body:"chestnut",mane:"same",legs:"body",socks:"none",face:"blaze"},
   {body:"darkbay",mane:"black",legs:"black",socks:"none",face:"star"},{body:"black",mane:"black",legs:"body",socks:"none",face:"none"},
