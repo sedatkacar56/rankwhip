@@ -793,7 +793,7 @@ const REAL_FRAME_CHANGE=[1,1,1,1,1,1,1,1,1];
 const REAL_FRAME_BOB=[0,0,0,0,0,0,0,0,0];
 // Where the jockey sits in each sheet (frame 5 coordinates): cap, arm (shoulder, elbow, hands), waist line, how low he reaches.
 const REAL_GEO={
-  real:{sheet:"assets/horse-realistic-sheet.png?v=2",shift:[[-1.8,0],[-4,1],[-5.5,3.2],[-3,.2],[0,0],[-3,0],[-5.5,3.2],[-5.3,5],[-1,1]],
+  real:{sheet:"assets/horse-realistic-sheet.png?v=3",shift:[[-1.8,0],[-4,-1],[-5.5,-2.3],[-3,-.3],[0,0],[-3,-.5],[-5.5,-2.3],[-5.3,-1.5],[-1,-.5]],
     x1:284,body:270,capY:26,capX:255,headY:30,arm:[250,35,259,58,276,67],armR:7,waist:[42,200,.4,205,36],low:[262,80,.44]}};
 function realAnimation(ms){const name="hgallopReal";if(!SHEET_KEYFRAMES.has(name)){SHEET_KEYFRAMES.add(name);const tot=REAL_FRAME_CHANGE.reduce((a,b)=>a+b,0),N=REAL_FRAME_CHANGE.length;let at=0,k="";
     REAL_FRAME_CHANGE.forEach((d,i)=>{if(!d)return;k+=`${(at/tot*100).toFixed(2)}%{background-position:${(i/(N-1)*100).toFixed(3)}% 0;animation-timing-function:steps(1,end)}`;at+=d});
