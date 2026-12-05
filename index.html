@@ -965,14 +965,47 @@ function rideArm(P,reach,jy=0){const {w,h,d,armW}=P,s=RIDE.s,[bx,by]=RIDE.box,L=
   bone(S,S,r1,0,.56);bone(E,E2,r2,.46,9);
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const j=y*w+x,q=j*4;if(o[q+3]>120)continue;const nb=[j-1,j+1,j-w,j+w].filter(n=>o[n*4+3]>200);if(nb.length<3)continue;for(let c=0;c<4;c++)o[q+c]=nb.reduce((t,n)=>t+o[n*4+c],0)/nb.length}
   return o}
+// ChatGPT's 9-frame jockey (one row of 600x500 cells, boot sole at the same height in every frame): each frame is its own
+// posture, so nothing is bent by code. Parts are found by place in each frame: cap above the face, the sleeve along the line
+// from the shoulder (under the chin) to the fist, breeches below the line from the seat to the belly, the jacket the rest.
+const RIDE9={src:"assets/backgrounds/jockey-9-frames.png?v=1",cell:[600,500],n:9,s:.25,heel:[240,465],at:[228,121],
+  // the classic horse's nose height in its 9 frames: the jockey frames follow this timing, so each realistic frame gets the
+  // jockey frame whose head height matches
+  classicNose:[75,75,89,88,85,75,82,90,86]};
+let RIDE9_POSES=null;
+function ride9Parts(d,W,H){const op=(x,y)=>d[(y*W+x)*4+3]>100,skin=k=>{const r=d[k],g=d[k+1],b=d[k+2];return d[k+3]>100&&r-b>35&&r>110&&r>g};
+  let top=999;for(let y=0;y<H&&top===999;y++)for(let x=0;x<W;x++)if(op(x,y)){top=y;break}
+  let fy0=999,fy1=0,fx0=999,hx=0,hy=0,hn=0;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=(y*W+x)*4;if(!skin(k))continue;if(y<top+110){fy0=Math.min(fy0,y);fy1=Math.max(fy1,y);fx0=Math.min(fx0,x)}else if(y<top+260){hx+=x;hy+=y;hn++}}
+  let rx=999,ry=0;for(let y=top;y<H*.78;y++)for(let x=0;x<W;x++)if(op(x,y)){if(x<rx){rx=x;ry=y}break}
+  const F=hn?[hx/hn,hy/hn]:[fx0+80,fy1+100],S=[fx0-28,fy1+12],seg=(x,y,a,b)=>{const vx=b[0]-a[0],vy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/(vx*vx+vy*vy)));return Math.hypot(x-a[0]-t*vx,y-a[1]-t*vy)},
+    w0=[rx,ry-22],w1=[S[0]-5,S[1]+80],part=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=(y*W+x)*4;if(d[k+3]<40)continue;const r=d[k],g=d[k+1],b=d[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=.299*r+.587*g+.114*b;if(mx-mn>26||l<70)continue;
+    part[y*W+x]=(y<fy0+4&&x>fx0-45)?4:seg(x,y,S,F)<24?2:(y>w0[1]+(x-w0[0])*(w1[1]-w0[1])/(w1[0]-w0[0]))?3:1}
+  return part}
+function ride9Poses(){if(RIDE9_POSES)return RIDE9_POSES;RIDE9_POSES=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("9-frame jockey missing"));im.src=RIDE9.src}).then(im=>{
+    const [CW,CH]=RIDE9.cell,s=RIDE9.s,full=document.createElement("canvas");full.width=CW;full.height=CH;const fg=full.getContext("2d",{willReadFrequently:true}),out=[];
+    for(let f=0;f<RIDE9.n;f++){fg.clearRect(0,0,CW,CH);fg.drawImage(im,f*CW,0,CW,CH,0,0,CW,CH);const fd=fg.getImageData(0,0,CW,CH).data,fp=ride9Parts(fd,CW,CH);
+      const w=Math.ceil(CW*s),h=Math.ceil(CH*s),c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingQuality="high";g.drawImage(full,0,0,w,h);
+      const d=g.getImageData(0,0,w,h).data,part=new Uint8Array(w*h);
+      for(let i=0;i<w*h;i++){const k=i*4;if(d[k+3]<40)continue;const mx=Math.max(d[k],d[k+1],d[k+2]),mn=Math.min(d[k],d[k+1],d[k+2]);if(mx-mn>30)continue;
+        const X=Math.min(CW-1,Math.round(((i%w)+.5)/s)),Y=Math.min(CH-1,Math.round((Math.floor(i/w)+.5)/s));let t=fp[Y*CW+X];
+        if(!t)for(const [dx,dy] of [[-2,0],[2,0],[0,-2],[0,2],[-3,-3],[3,3]]){const q=(Y+dy)*CW+X+dx;if(fp[q]){t=fp[q];break}}if(t&&.299*d[k]+.587*d[k+1]+.114*d[k+2]>=60)part[i]=t}
+      const box=[null,null,null,null,null],vals=[[],[],[],[],[]];for(let i=0;i<w*h;i++){const t=part[i];if(!t)continue;const x=i%w,y=(i-x)/w,b=box[t]||(box[t]={x0:x,x1:x,y0:y,y1:y});b.x0=Math.min(b.x0,x);b.x1=Math.max(b.x1,x);b.y0=Math.min(b.y0,y);b.y1=Math.max(b.y1,y);vals[t].push(Math.max(d[i*4],d[i*4+1],d[i*4+2]))}
+      const mid=vals.map(v=>{if(!v.length)return 1;v.sort((a,b)=>a-b);return v[v.length>>1]||1});
+      out.push({w,h,d,silk:{part,box,mid,src:d},x:RIDE9.at[0]-RIDE9.heel[0]*s,y:RIDE9.at[1]-RIDE9.heel[1]*s})}
+    return out});RIDE9_POSES.catch(()=>{RIDE9_POSES=null});return RIDE9_POSES}
 function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"+JSON.stringify(silks)+"|"+JSON.stringify(coat);if(REAL_SPRITES.has(key))return REAL_SPRITES.get(key);
   const p=(async()=>{const M=await realMaster(look),top=(REAL_GEO[look]||{}).top||0,sheet=document.createElement("canvas");sheet.width=REAL_W*REAL_FRAMES;sheet.height=REAL_H+top;const ctx=sheet.getContext("2d"),[clothHex,numHex]=REAL_CLOTHS[(number-1)%REAL_CLOTHS.length],cc=[1,3,5].map(i=>parseInt(clothHex.slice(i,i+2),16));
     // like the classic GIF, one jockey picture rides in every frame (frame 1's), so he never changes shape
     const G=REAL_GEO[look]||{},hold=t=>(G.hold||[])[t]||[0,0];let J0=null;
+    let RP9=null,J9=[];if(G.hold&&!LAY.oldJockey)try{RP9=(await ride9Poses()).map(P=>{const d=new Uint8ClampedArray(P.d);paintJockeySilks(d,P.w,P.silk,silks);return {...P,d}})}catch(e){RP9=null}
     let RP=null,BEND=[];if(G.hold&&!LAY.oldJockey)try{RP=(await ridePoses()).map(P=>{const d=new Uint8ClampedArray(P.d);paintJockeySilks(d,P.w,P.silk,silks);return {...P,d}})
       // how high the horse's head is in each frame (the lowest point of the nose): highest head = arms drawn back most
       const ny=M.map((F,t)=>{const z=F.coat.zone;let nx=0,y0=0;for(let i=0;i<z.length;i++){if(!z[i])continue;const x=i%REAL_W;if(x>nx){nx=x;y0=(i-x)/REAL_W}}return y0+hold(t)[1]}),lo=Math.min(...ny),hi=Math.max(...ny);
-      BEND=ny.map(y=>hi>lo?(hi-y)/(hi-lo):0)}catch(e){RP=null}
+      BEND=ny.map(y=>hi>lo?(hi-y)/(hi-lo):0);
+      // which jockey frame rides each horse frame: the shift that best lines up this horse's head heights with the classic horse's
+      if(RP9){const cn=RIDE9.classicNose,cl=Math.min(...cn),ch=Math.max(...cn),hn=cn.map(v=>(v-cl)/(ch-cl)),rn=ny.map(y=>hi>lo?(y-lo)/(hi-lo):0);let best=0,bs=1e9;
+        for(let k=0;k<9;k++){let e=0;for(let t=0;t<9;t++)e+=(rn[t]-hn[(t+k)%9])**2;if(e<bs){bs=e;best=k}}J9=ny.map((_,t)=>(t+best)%9)}}catch(e){RP=null}
     for(let t=0;t<REAL_FRAMES;t++){const F=M[t],px=new Uint8ClampedArray(F.src);paintHorseCoat(px,REAL_W,F.coat,coat);paintJockeySilks(px,REAL_W,F.silk,silks);
       // the arm gets a thin dark edge where it lies over the jacket or the breeches, as in the classic picture, so it reads as an arm
       // even when sleeves and jacket share a pattern or the sleeves are as white as the breeches
@@ -1014,7 +1047,7 @@ function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"
           const c=tp.slice();for(let pass=0;pass<14;pass++)for(let i=6;i<c.length-6;i++)c[i]=Math.min(c[i],(c[i-6]+c[i+6])/2+1);
           for(let i=6;i<c.length-6;i++){const x=X0+i,y0=Math.round(c[i]),y1=tp[i];if(y1>=110||y1-y0<2)continue;const b=((y1+2)*REAL_W+x)*4;
             for(let y=y0;y<y1;y++){const q=(y*REAL_W+x)*4;px[q]=px[b];px[q+1]=px[b+1];px[q+2]=px[b+2];px[q+3]=255}}}
-        if(RP){const [hx,hy]=hold(t),P0=RP[0],jy=-Math.round(RIDE.rise*(1-(BEND[t]||0))),P={...P0,d:rideArm(P0,1-(BEND[t]||0),jy)},ox=Math.round(P.x)-hx,oy=Math.round(P.y)-hy+jy;
+        if(RP){const [hx,hy]=hold(t),P0=RP[0],jy=RP9?0:-Math.round(RIDE.rise*(1-(BEND[t]||0))),P=RP9?RP9[J9[t]]:{...P0,d:rideArm(P0,1-(BEND[t]||0),jy)},ox=Math.round(P.x)-hx,oy=Math.round(P.y)-hy+jy;
           for(let y=0;y<P.h;y++)for(let x=0;x<P.w;x++){const k=(y*P.w+x)*4,a=P.d[k+3];if(!a)continue;const X=ox+x,Y=oy+y;if(X<0||X>=REAL_W||Y<0||Y>=REAL_H)continue;const q=(Y*REAL_W+X)*4,A=a/255,B=px[q+3]/255,o=A+B*(1-A);
             for(let j=0;j<3;j++)px[q+j]=(P.d[k+j]*A+px[q+j]*B*(1-A))/o;px[q+3]=o*255}}
         if(!RP)for(let pass=0;pass<2;pass++)for(let y=1;y<70;y++)for(let x=150;x<330;x++){const q=(y*REAL_W+x)*4;if(px[q+3]>120)continue;
