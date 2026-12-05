@@ -1124,7 +1124,7 @@ function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"
       const b=F.clothBox;if(b){const hgt=b.y1-b.y0,size=Math.round(hgt*.56);ctx.save();ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign="center";ctx.fillStyle=numHex;const [nx,ny]=hold(t);ctx.fillText(String(number),t*REAL_W+nx+b.x0+(b.x1-b.x0)*.36,b.y0+hgt*.8+bob+ny);ctx.restore()}
       // the 9-frame jockey goes on last, over the saddle cloth, and may reach into the room on top
       // the jockeys' drawings rise and fall at the head (new 11 px, classic 18 px) while the saddle stays still: they keep that rhythm, but only about a third of it
-      if(RP9&&F.drop){const P=RP9[J9[t]],calm=jockeyStyle()==="classic"?.3:.35,hd=RP9.map(Q=>Q.y+Q.ty),mean=hd.reduce((a,b)=>a+b,0)/hd.length,dy=(mean+(P.y+P.ty-mean)*calm)-(P.y+P.ty);ctx.drawImage(P.cv,t*REAL_W+Math.round(P.x),bob+Math.round(P.y+dy))}
+      if(RP9&&F.drop){const P=RP9[J9[t]],calm=jockeyStyle()==="classic"?1:.12,hd=RP9.map(Q=>Q.y+Q.ty),mean=hd.reduce((a,b)=>a+b,0)/hd.length,dy=(mean+(P.y+P.ty-mean)*calm)-(P.y+P.ty);ctx.drawImage(P.cv,t*REAL_W+Math.round(P.x),bob+Math.round(P.y+dy))}
       if(t%3===2)await new Promise(r=>setTimeout(r,0))}
     const url=await new Promise((res,rej)=>sheet.toBlob(b=>b?res(URL.createObjectURL(b)):rej(new Error("Could not build the horse picture")),"image/png"));
     return {url,frames:REAL_FRAMES,ms:REAL_MS,anim:realAnimation(REAL_MS),w:REAL_W,h:REAL_H+top+pad,top:top+pad,sheet}})();
@@ -1152,6 +1152,9 @@ function classicRidePoses(pct=100){if(CLASSIC_RIDE[pct])return CLASSIC_RIDE[pct]
       // the nose: the front-most horse pixel of this frame, used to match the realistic horse's frames to these poses
       let nx=0,ny=0;for(let i=0;i<n;i++)if(zone[i]){const x=i%W;if(x>nx){nx=x;ny=(i-x)/W}}nose.push(ny);
       out.push({w,h,d,ty:0,silk:{part,box,mid,src:d},x:RIDE9.at[0]-(hx-x0)*s,y:RIDE9.at[1]-(y1-y0)*s})}
+    // his body (the jacket) sits on one spot in every frame, so he does not shake; only his arms, legs and head move round it
+    const jc=out.map(P=>{const b=P.silk.box[1],c=P.silk.box[4];if(!b||!c)return [P.w/2,P.h/2];return [(c.x0+c.x1)/2*.6+(b.x0+b.x1)/2*.4,(c.y0+c.y1)/2*.6+b.y0*.4]}),mx=out.reduce((a,P,i)=>a+P.x+jc[i][0],0)/out.length,my=out.reduce((a,P,i)=>a+P.y+jc[i][1],0)/out.length;
+    out.forEach((P,i)=>{P.x=mx-jc[i][0];P.y=my-jc[i][1]});
     out.nose=nose;return out});CLASSIC_RIDE[pct].catch(()=>{delete CLASSIC_RIDE[pct]});return CLASSIC_RIDE[pct]}
 function setJockeySize(v){LAY.jockey=Math.max(70,Math.min(140,Number(v)||100));lsSet("frLay2",LAY);if(V)setHorseStyle(horseLook())}
 function setHorseStyle(v){LAY.horseLook=v;lsSet("frLay2",LAY);document.body.classList.toggle("real-horses",realHorses());if(!V)return;
