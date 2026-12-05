@@ -899,6 +899,8 @@ const RIDE={src:"assets/backgrounds/jockey-pair-large.png?v=1",s:.156,at:[194,12
   // like the classic jockey: upper arm down from the shoulder, elbow bent by the withers, hands resting on the neck;
   // the wrist goes to hand[0..1] (picture pixels) and slides hand[2..3] forward as the horse's head goes down
   hand:[277,69,6,-2],
+  // like the classic jockey, his body rises (up to rise px) as the horse's head goes down and sinks as it comes up; the hands stay on the neck
+  rise:5,
   cap:[460,185],arm:[[[455,298],[765,432]],[[1500,265],[1482,430],[1660,405]]],armR:56,waist:[[130,300],[475,392]],boot:[[290,505],[400,548]]};
 let RIDE_POSES=null;
 function ridePoses(){if(RIDE_POSES)return RIDE_POSES;RIDE_POSES=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("jockey picture missing"));im.src=RIDE.src}).then(im=>RIDE.poses.map((dx,k)=>{
@@ -918,8 +920,8 @@ function ridePoses(){if(RIDE_POSES)return RIDE_POSES;RIDE_POSES=new Promise((res
     return {w,h,d,armW,silk:{part,box,mid,src:d},x:RIDE.at[0]-(RIDE.anchor[0]-bx)*RIDE.s,y:RIDE.at[1]-(RIDE.anchor[1]-by)*RIDE.s}}));RIDE_POSES.catch(()=>{RIDE_POSES=null});return RIDE_POSES}
 // the near arm as two bones: the upper arm turns about the shoulder, the forearm (with the hand) about the elbow, so the
 // wrist lands on the target and the elbow bends down, as in the classic picture
-function rideArm(P,reach){const {w,h,d,armW}=P,s=RIDE.s,[bx,by]=RIDE.box,L=(X,Y)=>[(X-bx)*s,(Y-by)*s],S=L(...RIDE.near.from),E=L(...RIDE.joint.elbow),Wr=L(...RIDE.near.to),
-    H=RIDE.hand,T=[H[0]+reach*H[2]-Math.round(P.x),H[1]+reach*H[3]-Math.round(P.y)],l1=Math.hypot(E[0]-S[0],E[1]-S[1]),l2=Math.hypot(Wr[0]-E[0],Wr[1]-E[1]);
+function rideArm(P,reach,jy=0){const {w,h,d,armW}=P,s=RIDE.s,[bx,by]=RIDE.box,L=(X,Y)=>[(X-bx)*s,(Y-by)*s],S=L(...RIDE.near.from),E=L(...RIDE.joint.elbow),Wr=L(...RIDE.near.to),
+    H=RIDE.hand,T=[H[0]+reach*H[2]-Math.round(P.x),H[1]+reach*H[3]-Math.round(P.y)-jy],l1=Math.hypot(E[0]-S[0],E[1]-S[1]),l2=Math.hypot(Wr[0]-E[0],Wr[1]-E[1]);
   let dx=T[0]-S[0],dy=T[1]-S[1],dd=Math.hypot(dx,dy);const mx=l1+l2-.5;if(dd>mx){T[0]=S[0]+dx*mx/dd;T[1]=S[1]+dy*mx/dd;dx=T[0]-S[0];dy=T[1]-S[1];dd=mx}
   const a=(l1*l1-l2*l2+dd*dd)/(2*dd),hh=Math.sqrt(Math.max(0,l1*l1-a*a)),bxp=S[0]+a*dx/dd,byp=S[1]+a*dy/dd,e1=[bxp-hh*dy/dd,byp+hh*dx/dd],e2=[bxp+hh*dy/dd,byp-hh*dx/dd],E2=e1[1]>e2[1]?e1:e2;
   const r1=Math.atan2(E[1]-S[1],E[0]-S[0])-Math.atan2(E2[1]-S[1],E2[0]-S[0]),r2=Math.atan2(Wr[1]-E[1],Wr[0]-E[0])-Math.atan2(T[1]-E2[1],T[0]-E2[0]);
@@ -978,7 +980,7 @@ function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"
           const c=tp.slice();for(let pass=0;pass<14;pass++)for(let i=6;i<c.length-6;i++)c[i]=Math.min(c[i],(c[i-6]+c[i+6])/2+1);
           for(let i=6;i<c.length-6;i++){const x=X0+i,y0=Math.round(c[i]),y1=tp[i];if(y1>=110||y1-y0<2)continue;const b=((y1+2)*REAL_W+x)*4;
             for(let y=y0;y<y1;y++){const q=(y*REAL_W+x)*4;px[q]=px[b];px[q+1]=px[b+1];px[q+2]=px[b+2];px[q+3]=255}}}
-        if(RP){const [hx,hy]=hold(t),P0=RP[0],P={...P0,d:rideArm(P0,1-(BEND[t]||0))},ox=Math.round(P.x)-hx,oy=Math.round(P.y)-hy;
+        if(RP){const [hx,hy]=hold(t),P0=RP[0],jy=-Math.round(RIDE.rise*(1-(BEND[t]||0))),P={...P0,d:rideArm(P0,1-(BEND[t]||0),jy)},ox=Math.round(P.x)-hx,oy=Math.round(P.y)-hy+jy;
           for(let y=0;y<P.h;y++)for(let x=0;x<P.w;x++){const k=(y*P.w+x)*4,a=P.d[k+3];if(!a)continue;const X=ox+x,Y=oy+y;if(X<0||X>=REAL_W||Y<0||Y>=REAL_H)continue;const q=(Y*REAL_W+X)*4,A=a/255,B=px[q+3]/255,o=A+B*(1-A);
             for(let j=0;j<3;j++)px[q+j]=(P.d[k+j]*A+px[q+j]*B*(1-A))/o;px[q+3]=o*255}}
         if(!RP)for(let pass=0;pass<2;pass++)for(let y=1;y<70;y++)for(let x=150;x<330;x++){const q=(y*REAL_W+x)*4;if(px[q+3]>120)continue;
