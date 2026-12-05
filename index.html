@@ -389,7 +389,16 @@ const TRACK_LOOKS={classic:{name:"Classic Park",place:"Family Race"},bluegrass:{
   lakeshore:{name:"Lakeshore Park",place:"Chicago, Illinois",state:"il",top:"assets/backgrounds/lakeshore-park-top.jpg"},
   aspenridge:{name:"Aspen Ridge Park",place:"Denver, Colorado",state:"co",top:"assets/backgrounds/aspen-ridge-park-top.jpg"},
   ozark:{name:"Ozark Springs",place:"Hot Springs, Arkansas",state:"ar",top:"assets/backgrounds/ozark-springs-top.jpg"},
-  hoosier:{name:"Hoosier Meadows",place:"Indianapolis, Indiana",state:"in",top:"assets/backgrounds/hoosier-meadows-top.jpg"}};
+  hoosier:{name:"Hoosier Meadows",place:"Indianapolis, Indiana",state:"in",top:"assets/backgrounds/hoosier-meadows-top.jpg"},
+  silvermirage:{name:"Silver Mirage Park",place:"Las Vegas, Nevada",state:"nv",top:"assets/backgrounds/silver-mirage-park-top.jpg"},
+  smokymountain:{name:"Smoky Mountain Downs",place:"Knoxville, Tennessee",state:"tn",top:"assets/backgrounds/smoky-mountain-downs-top.jpg"},
+  olddominion:{name:"Old Dominion Park",place:"Middleburg, Virginia",state:"va",top:"assets/backgrounds/old-dominion-park-top.jpg"},
+  riverboat:{name:"Riverboat Downs",place:"Cincinnati, Ohio",state:"oh",top:"assets/backgrounds/riverboat-downs-top.jpg"},
+  palmetto:{name:"Palmetto Park",place:"Charleston, South Carolina",state:"sc",top:"assets/backgrounds/palmetto-park-top.jpg"},
+  bigsky:{name:"Big Sky Downs",place:"Billings, Montana",state:"mt",top:"assets/backgrounds/big-sky-downs-top.jpg"},
+  aloha:{name:"Aloha Park",place:"Honolulu, Hawaii",state:"hi",top:"assets/backgrounds/aloha-park-top.jpg"},
+  baycolony:{name:"Bay Colony Park",place:"Boston, Massachusetts",state:"ma",top:"assets/backgrounds/bay-colony-park-top.jpg"},
+  greatlakes:{name:"Great Lakes Park",place:"Traverse City, Michigan",state:"mi",top:"assets/backgrounds/great-lakes-park-top.jpg"}};
 // US map (public domain, Wikimedia Commons "Blank US Map (states only)", CC0); each state path has its postal code as class.
 let US_MAP=null;
 function usMapSvg(){if(!US_MAP){US_MAP=fetch("assets/maps/us-states.svg").then(r=>{if(!r.ok)throw new Error("map");return r.text()}).then(t=>{const d=new DOMParser().parseFromString(t,"image/svg+xml").documentElement;d.querySelectorAll("style,script,title").forEach(x=>x.remove());d.removeAttribute("width");d.removeAttribute("height");d.setAttribute("viewBox","0 0 959 593");d.setAttribute("aria-hidden","true");return d.outerHTML});US_MAP.catch(()=>{US_MAP=null})}return US_MAP}
