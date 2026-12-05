@@ -196,6 +196,20 @@ RACE_TRACK_GROUNDS = {
     "greatlakes": ["firm", "good", "sand"],
 }  # grounds that suit each track; "random" picks from these
 RACE_GROUNDS = set(RACE_GROUND_LOOKS) | {"random"}
+# Weather over the race: looks only, never changes scoring. "auto" picks weather that suits the ground
+# (rain on soft, heavy or wet dirt; sun on fast ground); a chosen weather makes a random ground pick a going that suits it.
+RACE_WEATHER_LOOKS = ["sunny", "cloudy", "rain"]
+RACE_WEATHERS = set(RACE_WEATHER_LOOKS) | {"auto"}
+WEATHER_GROUNDS = {"sunny": {"hard", "firm", "good", "dirt", "sand"}, "rain": {"good", "soft", "heavy", "wetdirt"}}
+
+
+def weather_for_ground(ground, rnd=random):
+    """the weather that suits a ground: wet going is usually raining, fast going usually sunny."""
+    if ground in ("soft", "heavy", "wetdirt"):
+        return rnd.choices(["rain", "cloudy"], [60, 40])[0]
+    if ground == "good":
+        return rnd.choices(["sunny", "cloudy", "rain"], [40, 45, 15])[0]
+    return rnd.choices(["sunny", "cloudy"], [75, 25])[0]
 HORSE_COAT_CHOICES = {
     "body": {"bay", "darkbay", "chestnut", "liver", "black", "grey", "dapple", "white",
              "palomino", "buckskin", "dun", "redroan", "blueroan"},
@@ -698,7 +712,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), ground=room.get("ground", "firm"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1161,6 +1175,10 @@ def api(path, d):
             if d["ground"] not in RACE_GROUNDS:
                 raise Err("Choose one of the available grounds.")
             room["ground"] = d["ground"]
+        if "weather" in d:
+            if d["weather"] not in RACE_WEATHERS:
+                raise Err("Choose one of the available weathers.")
+            room["weather"] = d["weather"]
         room["distance"], room["ai"] = D, ai
         room["ai_categories"] = categories
         if category_changed:
@@ -1303,9 +1321,13 @@ def api(path, d):
         room["result"] = simulate(room["distance"], entries, rnd)
         chosen_track = room.get("track", "classic")
         room["result"]["track"] = random.choice(RACE_TRACK_LOOKS) if chosen_track == "random" else chosen_track
-        chosen_ground = room.get("ground", "firm")
-        room["result"]["ground"] = (random.choice(RACE_TRACK_GROUNDS.get(room["result"]["track"], RACE_GROUND_LOOKS))
-                                    if chosen_ground == "random" else chosen_ground)
+        chosen_ground, chosen_weather = room.get("ground", "firm"), room.get("weather", "auto")
+        track_grounds = RACE_TRACK_GROUNDS.get(room["result"]["track"], RACE_GROUND_LOOKS)
+        if chosen_ground == "random":
+            suits = [g for g in track_grounds if chosen_weather not in WEATHER_GROUNDS or g in WEATHER_GROUNDS[chosen_weather]]
+            chosen_ground = random.choice(suits or track_grounds)
+        room["result"]["ground"] = chosen_ground
+        room["result"]["weather"] = weather_for_ground(chosen_ground) if chosen_weather == "auto" else chosen_weather
         # Give every runner a unique, shared starting lane for this race.  This
         # changes only its top-to-bottom track position, never race scoring.
         lane_order = list(range(1, len(room["result"]["horses"]) + 1))
