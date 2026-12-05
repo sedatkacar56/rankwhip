@@ -111,7 +111,8 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 .layer{position:absolute;left:0;width:calc(100% + 2600px);background-repeat:repeat-x;background-position:0 0;will-change:transform}
 #world{position:absolute;left:0;top:0;height:100%;will-change:transform;z-index:1}
 #hoofs{position:absolute;inset:0;z-index:0;pointer-events:none}
-.real-horses .vlane .hsprite::before{content:"";position:absolute;left:10%;right:8%;top:88%;height:10%;background:radial-gradient(closest-side,rgba(0,0,0,.42),rgba(0,0,0,.18) 60%,transparent);pointer-events:none}#hoofs i{position:absolute;display:block;border-radius:50%;pointer-events:none}
+/* the realistic horse's shadow on the ground, like the classic horse's: a dark flat streak under the hooves */
+.vlane.realrun .hsprite::before{content:"";position:absolute;left:12%;right:6%;top:90%;height:9%;background:radial-gradient(closest-side,rgba(15,22,8,.62),rgba(15,22,8,.42) 55%,rgba(15,22,8,.12) 82%,transparent);pointer-events:none}#hoofs i{position:absolute;display:block;border-radius:50%;pointer-events:none}
 #hoofs .clod{border-radius:40% 55% 45% 50%;animation:clodfly .55s ease-out forwards}
 @keyframes clodfly{0%{transform:translate(0,0)}55%{transform:translate(calc(var(--dx)*.6),var(--dy))}100%{transform:translate(var(--dx),calc(var(--dy)*-.2));opacity:0}}
 .pole{position:absolute;top:250px;height:280px;width:2px;background:#ffffff55}
@@ -914,14 +915,14 @@ function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"
     return {url,frames:REAL_FRAMES,ms:REAL_MS,anim:realAnimation(REAL_MS),w:REAL_W,h:REAL_H+top,top,sheet}})();
   p.catch(()=>REAL_SPRITES.delete(key));REAL_SPRITES.set(key,p);return p}
 function setHorseStyle(v){LAY.horseLook=v;lsSet("frLay2",LAY);document.body.classList.toggle("real-horses",realHorses());if(!V)return;
-  document.querySelectorAll(".vlane .hsheet").forEach(e=>e.style.display="none");document.querySelectorAll(".vlane .hsprite img").forEach(e=>e.style.visibility="");applyRunnerSprites(V)}
+  document.querySelectorAll(".vlane .hsheet").forEach(e=>e.style.display="none");document.querySelectorAll(".vlane.realrun").forEach(e=>e.classList.remove("realrun"));document.querySelectorAll(".vlane .hsprite img").forEach(e=>e.style.visibility="");applyRunnerSprites(V)}
 // a sheet with room above the cell (the raised whip) reaches above the box; the horse stays in the same place
 function setSheetPicture(el,sp){el.style.backgroundImage=`url("${sp.url}")`;const top=sp.top||0;el.style.top=top?`${-top/REAL_H*100}%`:"";el.style.height=top?`${(REAL_H+top)/REAL_H*100}%`:"";el.style.bottom=top?"auto":"";el._sprite=sp}
 function showSheet(box,sp){if(!box)return;let el=box.querySelector(".hsheet");if(!el){el=document.createElement("div");el.className="hsheet";el.setAttribute("aria-hidden","true");box.appendChild(el);}setSheetPicture(el,sp);el.style.backgroundSize=`${sp.frames*100}% 100%`;el.style.animation=sp.anim||sheetAnimation(sp.frames,sp.ms);el._sprite=sp;el.style.display="block";const img=box.querySelector("img");if(img)img.style.visibility="hidden"}
 // Players' runners: their chosen default horse with their silks, numbered for their lane.
 function applyRunnerSprites(v){document.body.classList.toggle("real-horses",realHorses());
   v.hs.forEach((hz,i)=>{if(!realLane(i))return;const lane=i+1,design=Number(hz.horse_design)||designForLane(lane),coat=cleanHorseCoat(hz.horse_coat)||REAL_DESIGN_COATS[(design-1)%12],silks=hz.silks||REAL_LANE_SILKS[(lane-1)%12];
-    realSprite(lane,silks,coat,"real").then(sp=>{if(V!==v||!realHorses())return;const L=$("#L"+i);if(L)L._calm=sp;showSheet(L?.querySelector(".hsprite"),sp);}).catch(()=>{})});
+    realSprite(lane,silks,coat,"real").then(sp=>{if(V!==v||!realHorses())return;const L=$("#L"+i);if(L){L._calm=sp;L.classList.add("realrun")}showSheet(L?.querySelector(".hsprite"),sp);}).catch(()=>{})});
   v.hs.forEach((hz,i)=>{if(hz.ai||realLane(i))return;const lane=i+1,coat=cleanHorseCoat(hz.horse_coat),design=Number(hz.horse_design)||designForLane(lane);if(!hz.silks&&!coat&&design===designForLane(lane))return;
   runnerSprite(design,lane,hz.silks||null,coat).then(sp=>{if(V!==v)return;showSheet($("#L"+i)?.querySelector(".hsprite"),sp)}).catch(()=>{})})}
 function vLayout(){if(!V)return;const requested=LAY.size/100;let hh,gap,top;
