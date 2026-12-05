@@ -113,12 +113,13 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 #hoofs{position:absolute;inset:0;z-index:0;pointer-events:none}
 /* the jockey's crop: held in the hand, thin and tapered with a small flap at the tip; lifted back, a fast stroke down
    onto the hindquarters, then a slower lift again */
-.vlane .hsprite::after{content:"";position:absolute;left:66%;top:25%;width:1.5%;height:24%;background:linear-gradient(#5a3a22 0 12%,#1d1712 12% 86%,#0b0908 86%);
-  clip-path:polygon(32% 0,68% 0,56% 86%,95% 87%,85% 100%,15% 100%,44% 86%);transform-origin:50% 0;transform:rotate(145deg);opacity:0;pointer-events:none;z-index:3}
-.vlane.driving .hsprite::after{left:64%;top:27%}
+.vlane .hsprite::after{content:"";position:absolute;left:62.5%;top:14%;width:1.2%;height:27%;background:linear-gradient(#5a3a22 0 12%,#1d1712 12% 86%,#0b0908 86%);
+  clip-path:polygon(32% 0,68% 0,56% 86%,95% 87%,85% 100%,15% 100%,44% 86%);transform-origin:50% 0;transform:rotate(152deg);opacity:0;pointer-events:none;z-index:3}
+.vlane.driving .hsprite::after{left:61%;top:22%}
 .vlane.whipping .hsprite::after{opacity:1;animation:whipswing 1.3s infinite}
-@keyframes whipswing{0%{transform:rotate(145deg);animation-timing-function:ease-in-out}45%{transform:rotate(178deg);animation-timing-function:cubic-bezier(.7,0,.9,.6)}
-  57%{transform:rotate(58deg);animation-timing-function:ease-out}64%{transform:rotate(68deg);animation-timing-function:ease-in-out}88%,100%{transform:rotate(145deg)}}
+/* held up and back above the helmet most of the time (as in race photos), then one fast stroke down the hindquarters */
+@keyframes whipswing{0%{transform:rotate(152deg);animation-timing-function:ease-in-out}42%{transform:rotate(170deg);animation-timing-function:cubic-bezier(.7,0,.9,.6)}
+  52%{transform:rotate(52deg);animation-timing-function:ease-out}58%{transform:rotate(60deg);animation-timing-function:ease-in-out}80%,100%{transform:rotate(152deg)}}
 .real-horses .vlane .hsprite::before{content:"";position:absolute;left:10%;right:8%;top:88%;height:10%;background:radial-gradient(closest-side,rgba(0,0,0,.42),rgba(0,0,0,.18) 60%,transparent);pointer-events:none}#hoofs i{position:absolute;display:block;border-radius:50%;pointer-events:none}
 #hoofs .clod{border-radius:40% 55% 45% 50%;animation:clodfly .55s ease-out forwards}
 @keyframes clodfly{0%{transform:translate(0,0)}55%{transform:translate(calc(var(--dx)*.6),var(--dy))}100%{transform:translate(var(--dx),calc(var(--dy)*-.2));opacity:0}}
