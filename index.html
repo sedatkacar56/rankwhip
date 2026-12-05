@@ -869,6 +869,12 @@ function realSprite(number,silks,coat,look="real"){const key=look+"|"+number+"|"
     // like the classic GIF, one jockey picture rides in every frame (frame 1's), so he never changes shape
     const G=REAL_GEO[look]||{},hold=t=>(G.hold||[])[t]||[0,0];let J0=null;
     for(let t=0;t<REAL_FRAMES;t++){const F=M[t],px=new Uint8ClampedArray(F.src);paintHorseCoat(px,REAL_W,F.coat,coat);paintJockeySilks(px,REAL_W,F.silk,silks);
+      // the arm gets a thin dark edge where it lies over the jacket or the breeches, as in the classic picture, so it reads as an arm
+      // even when sleeves and jacket share a pattern or the sleeves are as white as the breeches
+      {const P=F.silk.part,W=REAL_W,ed=[];for(let i=W;i<P.length-W;i++){if(P[i]!==2||px[i*4+3]<128)continue;const a=P[i-1],b=P[i+1],c=P[i-W],d=P[i+W];if(a===1||a===3||b===1||b===3||c===1||c===3||d===1||d===3)ed.push(i)}
+        const on=new Uint8Array(P.length);for(const i of ed)on[i]=1;
+        const ed2=[];for(let i=W;i<P.length-W;i++)if(P[i]===2&&!on[i]&&px[i*4+3]>=128&&(on[i-1]||on[i+1]||on[i-W]||on[i+W]))ed2.push(i);
+        for(const i of ed){const k=i*4;px[k]*=.35;px[k+1]*=.35;px[k+2]*=.35}for(const i of ed2){const k=i*4;px[k]*=.68;px[k+1]*=.68;px[k+2]*=.68}}
       for(let i=0;i<F.cloth.length;i++){if(!F.cloth[i])continue;const k=i*4,sh=Math.max(.62,Math.min(1.04,(.299*F.src[k]+.587*F.src[k+1]+.114*F.src[k+2])/228));for(let j=0;j<3;j++)px[k+j]=Math.min(255,cc[j]*sh)}
       if(F.drop){const [dH,dS,dP,dX=0]=F.drop,src=new Uint8ClampedArray(px),cl=v=>Math.max(0,Math.min(1,v));
         // how far each part of the jockey moves down: hips at the back, shoulders in front, the head on top; the legs fade to 0 so they stay in the irons
