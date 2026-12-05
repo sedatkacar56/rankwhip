@@ -110,7 +110,8 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 #raceStage{position:relative;width:100%;height:728px}
 .layer{position:absolute;left:0;width:calc(100% + 2600px);background-repeat:repeat-x;background-position:0 0;will-change:transform}
 #world{position:absolute;left:0;top:0;height:100%;will-change:transform;z-index:1}
-#hoofs{position:absolute;inset:0;z-index:0;pointer-events:none}#hoofs i{position:absolute;display:block;border-radius:50%;pointer-events:none}
+#hoofs{position:absolute;inset:0;z-index:0;pointer-events:none}
+.real-horses .vlane .hsprite::before{content:"";position:absolute;left:10%;right:8%;top:88%;height:10%;background:radial-gradient(closest-side,rgba(0,0,0,.42),rgba(0,0,0,.18) 60%,transparent);pointer-events:none}#hoofs i{position:absolute;display:block;border-radius:50%;pointer-events:none}
 #hoofs .clod{border-radius:40% 55% 45% 50%;animation:clodfly .55s ease-out forwards}
 @keyframes clodfly{0%{transform:translate(0,0)}55%{transform:translate(calc(var(--dx)*.6),var(--dy))}100%{transform:translate(var(--dx),calc(var(--dy)*-.2));opacity:0}}
 .pole{position:absolute;top:250px;height:280px;width:2px;background:#ffffff55}
@@ -322,7 +323,7 @@ function submitPlan(){if(S?.solo_mode){const plans=Array.from({length:S.solo_hor
 const FPS=50,BASE=51,RUNON=10,LAYERS=[90,70,90,280,47,31,120],TILE=2518;
 let V=null,vraf=0;
 const lsGet=(k,d)=>{try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||"{}"))}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let LAY=lsGet("frLay2",{size:100,gap:null,names:false,scenery:"auto"}),UI=lsGet("frUi",{rk:false,tr:false,z:false,showFurlongBadge:true,furlongBadgeSize:32});
+let LAY=lsGet("frLay2",{size:100,gap:null,names:false,scenery:"auto",horseStyle:"real"}),UI=lsGet("frUi",{rk:false,tr:false,z:false,showFurlongBadge:true,furlongBadgeSize:32});
 try{const badgePref=localStorage.getItem("frFurlongBadgePref");UI.showFurlongBadge=badgePref===null?true:badgePref==="on"}catch(e){UI.showFurlongBadge=true}
 const DEFAULT_POWER_KEYS={whip:"W",spur:"S",block:"B",shield:"H"};
 let POWER_KEYS=lsGet("frPowerKeys",DEFAULT_POWER_KEYS),shortcutCapture=null;
@@ -439,6 +440,7 @@ function viewHtml(R){let y=0;const look=TRACK_LOOKS[R?.track]||TRACK_LOOKS[S?.tr
   return `<div id="raceFocusShell"><div class="vctl"><button class="sec" id="raceAdjustBtn" type="button" onclick="toggleRaceAdjust()">⚙️ Adjust</button><div class="lay-ctl" id="layCtl"><label>Horse size <input type="range" id="szr" min="50" max="220" value="${LAY.size}" oninput="setLay('size',this.value)"> <input type="number" id="szn" min="50" max="220" value="${LAY.size}" oninput="setLay('size',this.value)">%</label>
    <label>Space between horses <input type="range" id="gpr" min="6" max="90" value="${LAY.gap??autoGap(R.horses.length)}" oninput="setLay('gap',this.value)"> <input type="number" id="gpn" min="6" max="90" value="${LAY.gap??autoGap(R.horses.length)}" oninput="setLay('gap',this.value)">px</label>
    <label><input type="checkbox" ${LAY.names?"checked":""} onchange="LAY.names=this.checked;lsSet('frLay2',LAY);vLayout()"> names</label><button class="sec" type="button" onclick="autoLaySpacing()">↺ Auto spacing</button>
+   <label>Horses <select id="horseStyleCtl" onchange="setHorseStyle(this.value)"><option value="real" ${realHorses()?"selected":""}>Realistic</option><option value="classic" ${realHorses()?"":"selected"}>Classic</option></select></label>
    <label>Scenery <select id="sceneryCtl" onchange="setScenery(this.value)">${[["auto","Auto"],["full","Full"],["less","Less"],["none","None"]].map(([v,l])=>`<option value="${v}" ${(LAY.scenery||"auto")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
    <label><input type="checkbox" ${UI.showFurlongBadge?"checked":""} onchange="setFurlongBadge(this.checked)"> My current furlong · training / rank</label><label>Badge size <input type="range" min="20" max="56" step="2" value="${UI.furlongBadgeSize||32}" oninput="setFurlongBadgeSize(this.value)"> <span id="furlongBadgeSizeValue">${UI.furlongBadgeSize||32}px</span></label>
    <label>Race view <select onchange="setAppearance(this.value)"><option value="current" ${APPEARANCE==="current"?"selected":""}>Current</option><option value="stableking" ${APPEARANCE==="stableking"?"selected":""}>Full-width StableKing-style</option></select></label><button class="sec" id="fsbtn" onclick="toggleFullscreen()">⛶ Full screen</button>${host?`<button id="raceOverlayGo" type="button" onclick="enterRaceFullscreen();vCmd('go')">🏁 Start race</button>`:`<span id="raceOverlayWait">Waiting for the host to start</span>`}<span id="raceOverlayFinished">Race finished · tap ← Back to see results</span><button class="sec" id="raceOnlyBtn" aria-pressed="false" onclick="toggleRaceOnlyView()">🏇 Watch race full screen</button>${host?`<button class="sec" id="backToSetup" type="button" onclick="backToSetup()">⚙️ Back to race setup</button>`:""}<button class="sec" onclick="centerRaceView()">↔ Center race field</button><span id="fsnote" class="mut"></span> <span class="mut">(drag the track left/right to look around; center returns to the race)</span></div>
@@ -768,9 +770,83 @@ function runnerSprite(design,number,silks,coat){coat=cleanHorseCoat(coat);design
     const url=await new Promise((res,rej)=>sheet.toBlob(b=>b?res(URL.createObjectURL(b)):rej(new Error("Could not build the horse picture")),"image/png"));
     return {url,frames:N,ms:base.total,w,h,sheet}})();
   p.catch(()=>SPRITE_PROMISES.delete(key));SPRITE_PROMISES.set(key,p);return p}
+// ===== Realistic horses (Adjust: Horses) =====
+// One painted white horse with a white-silked jockey (assets/horse-realistic-sheet.png, 9 gallop frames of 400x250).
+// Each frame is mapped once into coat zones and silk parts by position (the jockey sits in the same place in every
+// frame), so the existing coat and silks painters colour it for every runner. The saddle cloth gets the American
+// post-position colour and the runner's number.
+const REAL_SHEET="assets/horse-realistic-sheet.png",REAL_FRAMES=9,REAL_W=400,REAL_H=250,REAL_MS=630;
+const REAL_DESIGN_COATS=[{body:"bay",mane:"black",legs:"black",socks:"none",face:"none"},{body:"chestnut",mane:"same",legs:"body",socks:"none",face:"blaze"},
+  {body:"darkbay",mane:"black",legs:"black",socks:"none",face:"star"},{body:"black",mane:"black",legs:"body",socks:"none",face:"none"},
+  {body:"grey",mane:"silver",legs:"body",socks:"none",face:"none"},{body:"chestnut",mane:"flaxen",legs:"body",socks:"socks",face:"stripe"},
+  {body:"bay",mane:"black",legs:"black",socks:"socks",face:"star"},{body:"dapple",mane:"silver",legs:"body",socks:"none",face:"none"},
+  {body:"liver",mane:"brown",legs:"body",socks:"none",face:"blaze"},{body:"darkbay",mane:"black",legs:"black",socks:"stockings",face:"none"},
+  {body:"chestnut",mane:"same",legs:"body",socks:"stockings",face:"blaze"},{body:"bay",mane:"black",legs:"black",socks:"none",face:"stripe"}];
+const REAL_LANE_SILKS=[{jacket:1,sleeves:16,trousers:16,cap:1},{jacket:11,sleeves:11,trousers:16,cap:21,jacket_pattern:2,jacket_second:21},
+  {jacket:5,sleeves:16,trousers:16,cap:5,jacket_pattern:7,jacket_second:16},{jacket:3,sleeves:17,trousers:16,cap:17},
+  {jacket:12,sleeves:12,trousers:16,cap:16,jacket_pattern:8,jacket_second:16},{jacket:2,sleeves:11,trousers:16,cap:2},
+  {jacket:14,sleeves:17,trousers:16,cap:14,jacket_pattern:5,jacket_second:17},{jacket:7,sleeves:16,trousers:16,cap:7,jacket_pattern:1,jacket_second:16},
+  {jacket:20,sleeves:21,trousers:16,cap:20},{jacket:9,sleeves:9,trousers:16,cap:16,jacket_pattern:9,jacket_second:16},
+  {jacket:17,sleeves:1,trousers:16,cap:1,jacket_pattern:6,jacket_second:1},{jacket:4,sleeves:6,trousers:16,cap:6}];
+// saddle cloth colours by post position, as at American tracks: [cloth, number]
+const REAL_CLOTHS=[["#d32027","#fff"],["#f4f4f0","#111"],["#1f56c4","#fff"],["#f5d10f","#111"],["#1c8a3c","#fff"],["#151515","#f5d10f"],
+  ["#f07c14","#111"],["#f28cc0","#111"],["#2bb8b0","#111"],["#7a2f9e","#fff"],["#9a9a9a","#c8102e"],["#9bd13c","#111"],
+  ["#7a4a24","#fff"],["#7a1830","#f5d10f"],["#c8b48a","#111"],["#8fc4ec","#c8102e"]];
+let REAL_MASTER=null;const REAL_SPRITES=new Map();
+function realHorses(){return (LAY.horseStyle||"real")==="real"}
+// the near arm: shoulder (246,37) down to the elbow (258,60), then forward to the hands (281,67)
+function realSeg(x,y,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)}
+function realArm(x,y){return Math.min(realSeg(x,y,246,37,258,60),realSeg(x,y,258,60,281,67))<7}
+// breeches: below the waist line that runs from the seat (195,44) forward to the knee
+function realThigh(x,y){return y>44+(x-195)*.3||(x<200&&y>40)}
+function realJockeyLimit(x){return x<256?79:80-(x-255)*.49}
+function realMaster(){if(!REAL_MASTER){REAL_MASTER=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("realistic horse missing"));im.src=REAL_SHEET}).then(im=>{const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);const out=[];for(let t=0;t<REAL_FRAMES;t++)out.push(buildRealFrame(g.getImageData(t*REAL_W,0,REAL_W,REAL_H).data));return out});REAL_MASTER.catch(()=>{REAL_MASTER=null})}return REAL_MASTER}
+function buildRealFrame(f){const W=REAL_W,H=REAL_H,n=W*H,lum=k=>.299*f[k]+.587*f[k+1]+.114*f[k+2],N8=[-1,1,-W,W,-W-1,-W+1,W-1,W+1];
+  const silk=new Uint8Array(n),part=new Uint8Array(n),cloth=new Uint8Array(n),hoof=new Uint8Array(n);// silk: 1 jacket, 2 sleeves, 3 trousers, 4 cap; part: 1 coat, 3 tail
+  for(let i=0;i<n;i++){const k=i*4;if(f[k+3]<110)continue;const x=i%W,y=(i-x)/W,l=lum(k),mx=Math.max(f[k],f[k+1],f[k+2]),mn=Math.min(f[k],f[k+1],f[k+2]);
+    if(x>=184&&x<=284&&y<realJockeyLimit(x)&&(x<272||realArm(x,y)||y<34)){if(l<85||f[k]-f[k+2]>22)continue;silk[i]=y<30&&x>=246?4:realArm(x,y)?2:realThigh(x,y)?3:1;continue}
+    if(x>=184&&x<=258&&y<=124&&l>190&&mx-mn<20){cloth[i]=2;continue}
+    if(l<72){if(y>195)hoof[i]=1;continue}
+    part[i]=x<128&&y<150?3:1}
+  const blobs=(mask,fn)=>{const seen=new Uint8Array(n);for(let i=0;i<n;i++){if(!mask[i]||seen[i])continue;const l=[],st=[i];seen[i]=1;while(st.length){const p=st.pop();l.push(p);for(const d of N8){const q=p+d;if(q>=0&&q<n&&mask[q]&&!seen[q]){seen[q]=1;st.push(q)}}}fn(l)}};
+  // the saddle cloth is the biggest light patch under the seat; other light bits there are the horse's shine
+  {let big=null;blobs(cloth,l=>{if(!big||l.length>big.length)big=l});for(let i=0;i<n;i++)if(cloth[i]){cloth[i]=0;part[i]=1}if(big)for(const p of big){cloth[p]=1;part[p]=0}}
+  blobs(hoof,l=>{let my=0;for(const p of l)my=Math.max(my,(p/W)|0);if(l.length<12||my<212)for(const p of l)hoof[p]=0});
+  const hr=new Uint16Array(n),vr=new Uint16Array(n);for(let y=0;y<H;y++){let x=0;while(x<W){if(part[y*W+x]!==1){x++;continue}let e=x;while(e<W&&part[y*W+e]===1)e++;for(let u=x;u<e;u++)hr[y*W+u]=e-x;x=e}}
+  for(let x=0;x<W;x++){let y=0;while(y<H){if(part[y*W+x]!==1){y++;continue}let e=y;while(e<H&&part[e*W+x]===1)e++;for(let u=y;u<e;u++)vr[u*W+x]=e-y;y=e}}
+  const dist=new Int16Array(n).fill(-1),q=[];for(let i=0;i<n;i++){if(part[i]!==1)continue;for(const d of N8){const j=i+d;if(j>=0&&j<n&&hoof[j]){dist[i]=0;q.push(i);break}}}
+  for(let h=0;h<q.length;h++){const p=q[h];for(const d of N8){const j=p+d;if(j>=0&&j<n&&part[j]===1&&dist[j]<0&&Math.min(hr[j],vr[j])<=20&&j>=W*150){dist[j]=dist[p]+1;q.push(j)}}}
+  let silkMaxX=0;for(let i=0;i<n;i++)if(silk[i]&&i%W>silkMaxX)silkMaxX=i%W;
+  const top=new Int16Array(W).fill(-1);for(let x=0;x<W;x++)for(let y=0;y<140;y++)if(part[y*W+x]===1){top[x]=y;break}
+  let pollX=W-1,pollY=999;for(let x=300;x<W;x++)if(top[x]>=0&&top[x]<pollY){pollY=top[x];pollX=x}
+  const right=new Int16Array(H).fill(-1);for(let y=0;y<H;y++)for(let x=W-1;x>pollX-20;x--)if(part[y*W+x]===1){right[y]=x;break}
+  const zone=new Uint8Array(n),bv=[],tv=[];
+  for(let i=0;i<n;i++){const p=part[i];if(!p)continue;const x=i%W,y=(i-x)/W;if(p===3){zone[i]=3;tv.push(lum(i*4));continue}bv.push(lum(i*4));
+    zone[i]=x>silkMaxX-5&&x<pollX-2&&y-top[x]<6?2:y>pollY+6&&right[y]>pollX+6&&x>=right[y]-7?4:1}
+  bv.sort((a,b)=>a-b);tv.sort((a,b)=>a-b);
+  const box=[null,null,null,null,null],vals=[[],[],[],[],[]];let cb=null;
+  for(let i=0;i<n;i++){const x=i%W,y=(i-x)/W;if(cloth[i]){cb=cb||{x0:x,x1:x,y0:y,y1:y};cb.x0=Math.min(cb.x0,x);cb.x1=Math.max(cb.x1,x);cb.y0=Math.min(cb.y0,y);cb.y1=Math.max(cb.y1,y)}
+    const t=silk[i];if(!t)continue;const b=box[t]||(box[t]={x0:x,x1:x,y0:y,y1:y});if(x<b.x0)b.x0=x;if(x>b.x1)b.x1=x;if(y<b.y0)b.y0=y;if(y>b.y1)b.y1=y;const k=i*4;vals[t].push(Math.max(f[k],f[k+1],f[k+2]))}
+  const mid=vals.map(v=>{if(!v.length)return 1;v.sort((a,b)=>a-b);return v[v.length>>1]||1});
+  return {coat:{zone,dist,top,right,pollX,pollY,w:W,bodyMid:bv[bv.length>>1]||150,tailMid:tv[tv.length>>1]||150,src:f},silk:{part:silk,box,mid,src:f},cloth,clothBox:cb,src:f}}
+function realSprite(number,silks,coat){const key=number+"|"+JSON.stringify(silks)+"|"+JSON.stringify(coat);if(REAL_SPRITES.has(key))return REAL_SPRITES.get(key);
+  const p=(async()=>{const M=await realMaster(),sheet=document.createElement("canvas");sheet.width=REAL_W*REAL_FRAMES;sheet.height=REAL_H;const ctx=sheet.getContext("2d"),[clothHex,numHex]=REAL_CLOTHS[(number-1)%REAL_CLOTHS.length],cc=[1,3,5].map(i=>parseInt(clothHex.slice(i,i+2),16));
+    for(let t=0;t<REAL_FRAMES;t++){const F=M[t],px=new Uint8ClampedArray(F.src);paintHorseCoat(px,REAL_W,F.coat,coat);paintJockeySilks(px,REAL_W,F.silk,silks);
+      for(let i=0;i<F.cloth.length;i++){if(!F.cloth[i])continue;const k=i*4,sh=Math.max(.62,Math.min(1.04,(.299*F.src[k]+.587*F.src[k+1]+.114*F.src[k+2])/228));for(let j=0;j<3;j++)px[k+j]=Math.min(255,cc[j]*sh)}
+      ctx.putImageData(new ImageData(px,REAL_W,REAL_H),t*REAL_W,0);
+      const b=F.clothBox;if(b){const hgt=b.y1-b.y0,size=Math.round(hgt*.56);ctx.save();ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign="center";ctx.fillStyle=numHex;ctx.fillText(String(number),t*REAL_W+b.x0+(b.x1-b.x0)*.36,b.y0+hgt*.8);ctx.restore()}
+      if(t%3===2)await new Promise(r=>setTimeout(r,0))}
+    const url=await new Promise((res,rej)=>sheet.toBlob(b=>b?res(URL.createObjectURL(b)):rej(new Error("Could not build the horse picture")),"image/png"));
+    return {url,frames:REAL_FRAMES,ms:REAL_MS,w:REAL_W,h:REAL_H,sheet}})();
+  p.catch(()=>REAL_SPRITES.delete(key));REAL_SPRITES.set(key,p);return p}
+function setHorseStyle(v){LAY.horseStyle=v;lsSet("frLay2",LAY);document.body.classList.toggle("real-horses",realHorses());if(!V)return;
+  document.querySelectorAll(".vlane .hsheet").forEach(e=>e.style.display="none");document.querySelectorAll(".vlane .hsprite img").forEach(e=>e.style.visibility="");applyRunnerSprites(V)}
 function showSheet(box,sp){if(!box)return;let el=box.querySelector(".hsheet");if(!el){el=document.createElement("div");el.className="hsheet";el.setAttribute("aria-hidden","true");box.appendChild(el)}el.style.backgroundImage=`url("${sp.url}")`;el.style.backgroundSize=`${sp.frames*100}% 100%`;el.style.animation=sheetAnimation(sp.frames,sp.ms);el._sprite=sp;el.style.display="block";const img=box.querySelector("img");if(img)img.style.visibility="hidden"}
 // Players' runners: their chosen default horse with their silks, numbered for their lane.
-function applyRunnerSprites(v){v.hs.forEach((hz,i)=>{if(hz.ai)return;const lane=i+1,coat=cleanHorseCoat(hz.horse_coat),design=Number(hz.horse_design)||designForLane(lane);if(!hz.silks&&!coat&&design===designForLane(lane))return;
+function applyRunnerSprites(v){document.body.classList.toggle("real-horses",realHorses());
+  if(realHorses()){v.hs.forEach((hz,i)=>{const lane=i+1,design=Number(hz.horse_design)||designForLane(lane),coat=cleanHorseCoat(hz.horse_coat)||REAL_DESIGN_COATS[(design-1)%12],silks=hz.silks||REAL_LANE_SILKS[(lane-1)%12];
+    realSprite(lane,silks,coat).then(sp=>{if(V!==v||!realHorses())return;showSheet($("#L"+i)?.querySelector(".hsprite"),sp)}).catch(()=>{})});return}
+  v.hs.forEach((hz,i)=>{if(hz.ai)return;const lane=i+1,coat=cleanHorseCoat(hz.horse_coat),design=Number(hz.horse_design)||designForLane(lane);if(!hz.silks&&!coat&&design===designForLane(lane))return;
   runnerSprite(design,lane,hz.silks||null,coat).then(sp=>{if(V!==v)return;showSheet($("#L"+i)?.querySelector(".hsprite"),sp)}).catch(()=>{})})}
 function vLayout(){if(!V)return;const requested=LAY.size/100;let hh,gap,top;
   {/* field runs along the upper rail: the first horse's hooves sit just below the fence (stage y 258), the rest stack down to y 650;
