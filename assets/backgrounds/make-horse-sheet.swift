@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
-// make-horse-sheet.swift <sheet.png> <frames> <out.png> [noseX=230] [helmetY=15]  (nose / helmet-top position inside a source frame)
+// make-horse-sheet.swift <sheet.png> <frames> <out.png>
 // Cuts each frame of a white-background sprite sheet out of its background (flood fill from the frame edges,
 // soft edge by lightness) and places it in a 400x250 cell where the old horses stand: nose at x 383, helmet at y 8.
 let a = CommandLine.arguments, n = Int(a[2])!
@@ -64,8 +64,7 @@ for p in 0..<(W*H) {
   out[i+3] = UInt8(al)
 }
 let src = CGContext(data: &out, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W*4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
-let noseX = a.count > 4 ? Double(a[4])! : 230, helmetY = a.count > 5 ? Double(a[5])! : 15
-let CW = 400, CH = 250, s = 352.0 / 225.0, ox = 383.0 - noseX*s, oy = 8.0 - helmetY*s
+let CW = 400, CH = 250, s = 352.0 / 225.0, ox = 383.0 - 230.0*s, oy = 8.0 - 15.0*s
 let dst = CGContext(data: nil, width: CW*n, height: CH, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 dst.interpolationQuality = .high
 for f in 0..<n {
