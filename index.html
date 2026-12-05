@@ -373,7 +373,9 @@ const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
 function lanes(R){const a=R.horses.slice();return a.sort((x,y)=>Number(x.start_lane||0)-Number(y.start_lane||0)||(x.ai-y.ai)||x.name.localeCompare(y.name))}
 // Track looks: the scenery above the running rail (top 250px = strips 1-3) changes; the running surface stays the same.
 // To add a track: put its 2518x250 band in assets/backgrounds/, add it here and to RACE_TRACK_LOOKS in server.py.
-const TRACK_LOOKS={classic:{name:"Classic Park",place:"Family Race"},bluegrass:{name:"Bluegrass Downs",place:"Louisville, Kentucky",state:"ky",top:"assets/backgrounds/bluegrass-downs-top.jpg"}};
+const TRACK_LOOKS={classic:{name:"Classic Park",place:"Family Race"},bluegrass:{name:"Bluegrass Downs",place:"Louisville, Kentucky",state:"ky",top:"assets/backgrounds/bluegrass-downs-top.jpg"},
+  goldenpalms:{name:"Golden Palms Park",place:"Los Angeles, California",state:"ca",top:"assets/backgrounds/golden-palms-park-top.jpg"},
+  spasprings:{name:"Spa Springs Race Course",place:"Saratoga Springs, New York",state:"ny",top:"assets/backgrounds/spa-springs-top.jpg"}};
 // US map (public domain, Wikimedia Commons "Blank US Map (states only)", CC0); each state path has its postal code as class.
 let US_MAP=null;
 function usMapSvg(){if(!US_MAP){US_MAP=fetch("assets/maps/us-states.svg").then(r=>{if(!r.ok)throw new Error("map");return r.text()}).then(t=>{const d=new DOMParser().parseFromString(t,"image/svg+xml").documentElement;d.querySelectorAll("style,script,title").forEach(x=>x.remove());d.removeAttribute("width");d.removeAttribute("height");d.setAttribute("viewBox","0 0 959 593");d.setAttribute("aria-hidden","true");return d.outerHTML});US_MAP.catch(()=>{US_MAP=null})}return US_MAP}
