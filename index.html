@@ -903,7 +903,10 @@ const RIDE={src:"assets/backgrounds/jockey-pair-large.png?v=1",s:.156,at:[194,7]
   rise:5,
   // posture like the classic jockey: everything above the knee tips forward about the knee (tilt, degrees), so the seat
   // rises, the back goes flat and the knee opens; the shin and boot stay in the stirrup (below the line shin)
-  tilt:14,knee:[420,475],shin:[[280,492],[470,455]],
+  tilt:14,knee:[420,475],
+  // the head turns back and up about the base of the neck (degrees, before the tilt) so it sits upright on the shoulders
+  // like the classic jockey's, instead of poking forward: the part above the line neck
+  head:{turn:-24,pivot:[505,262],neck:[[440,205],[585,285]]},shin:[[280,492],[470,455]],
   cap:[460,185],arm:[[[455,298],[765,432]],[[1500,265],[1482,430],[1660,405]]],armR:56,waist:[[130,300],[475,392]],boot:[[290,505],[400,548]]};
 let RIDE_POSES=null;
 function ridePoses(){if(RIDE_POSES)return RIDE_POSES;RIDE_POSES=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("jockey picture missing"));im.src=RIDE.src}).then(im=>RIDE.poses.map((dx,k)=>{
@@ -923,6 +926,12 @@ function ridePoses(){if(RIDE_POSES)return RIDE_POSES;RIDE_POSES=new Promise((res
     const box=[null,null,null,null,null],vals=[[],[],[],[],[]];for(let i=0;i<w*h;i++){const t=part[i];if(!t)continue;const x=i%w,y=(i-x)/w,b=box[t]||(box[t]={x0:x,x1:x,y0:y,y1:y});b.x0=Math.min(b.x0,x);b.x1=Math.max(b.x1,x);b.y0=Math.min(b.y0,y);b.y1=Math.max(b.y1,y);vals[t].push(Math.max(d[i*4],d[i*4+1],d[i*4+2]))}
     const mid=vals.map(v=>{if(!v.length)return 1;v.sort((a,b)=>a-b);return v[v.length>>1]||1});
     let J={S:L0(RIDE.near.from),E:L0(RIDE.joint.elbow),Wr:L0(RIDE.near.to)};
+    if(RIDE.head&&k===0){const Hd=RIDE.head,K=L0(Hd.pivot),a=Hd.turn*Math.PI/180,c=Math.cos(a),sn=Math.sin(a),nk=Hd.neck.map(p=>L0(p)),
+        inHead=(x,y)=>x>=nk[0][0]&&y<nk[0][1]+(x-nk[0][0])*(nk[1][1]-nk[0][1])/(nk[1][0]-nk[0][0]),d2=new Uint8ClampedArray(d),p2=new Uint8Array(part),w2=new Float32Array(armW);
+      for(let i=0;i<w*h;i++){const x=i%w,y=(i-x)/w;if(inHead(x,y)){d2[i*4+3]=0;p2[i]=0;w2[i]=-1}}
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){const vx=x-K[0],vy=y-K[1],sx=Math.round(K[0]+vx*c+vy*sn),sy=Math.round(K[1]-vx*sn+vy*c);if(sx<0||sx>=w||sy<0||sy>=h)continue;const j=sy*w+sx;if(!inHead(sx,sy)||d[j*4+3]<20)continue;
+        const i=y*w+x;for(let q=0;q<4;q++)d2[i*4+q]=d[j*4+q];p2[i]=part[j];w2[i]=-1}
+      d.set(d2);part.set(p2);armW.set(w2)}
     if(RIDE.tilt){const K=L0(RIDE.knee),a=RIDE.tilt*Math.PI/180,c=Math.cos(a),sn=Math.sin(a),sh=RIDE.shin.map(p=>L0(p)),low=(x,y)=>y>sh[0][1]+(x-sh[0][0])*(sh[1][1]-sh[0][1])/(sh[1][0]-sh[0][0]),
         d2=new Uint8ClampedArray(d.length),p2=new Uint8Array(part.length),w2=new Float32Array(armW.length).fill(-1),rot=([x,y])=>[K[0]+(x-K[0])*c-(y-K[1])*sn,K[1]+(x-K[0])*sn+(y-K[1])*c];
       const take=(j,i)=>{for(let q=0;q<4;q++)d2[i*4+q]=d[j*4+q];p2[i]=part[j];w2[i]=armW[j]};
