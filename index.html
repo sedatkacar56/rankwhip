@@ -1293,7 +1293,7 @@ function draw(){
       <div class="err">${esc(err)}</div></div>`;return}
   const D=S.distance;let h=`<div class="card"><div class="row" style="justify-content:space-between"><div><span class="mut">${S.solo_mode?"Solo training challenge · Level "+S.solo_level:"Room code"}</span>${S.solo_mode?"":`<div class="code">${esc(S.code)}</div><button class="sec" onclick="copyRoomInvite()">🔗 Copy full room invite link</button> <small id="inviteStatus" class="mut"></small>`}${S.host&&S.phase==="lobby"&&!S.solo_mode?`<div style="margin-top:7px"><button class="sec" onclick="pokeRoom()">👋 Nudge everyone</button> <small class="mut">Shows a message and vibrates if their device supports it.</small></div>`:""}</div><div class="mut">You: <b>${silksBadge(S.your_silks,true)}${esc(S.you||"")}</b>${S.host&&!S.solo_mode?" (host)":""}${S.solo_mode?` · Level ${S.solo_level}`:` · Round ${S.round}`}<br>${S.host&&S.phase==="done"?`<button class="again" id="roomRaceAgain" disabled onclick="raceAgain()">🔒 Finishing…</button>`:""}<br><a href="#" onclick="leave();return false">Leave</a></div></div>
     <div>${S.players.map((p,i)=>`<span class="chip ${p.ready?"ok":""}"><span class="dot" style="background:${p.color}"></span>${silksBadge(p.silks,true)}${esc(p.horse)} <small>(${esc(p.name)})</small>${p.host?" ★":""}${S.phase==="lobby"?(p.ready?" ✓ ready":" …"):""}${S.host&&S.phase==="lobby"&&!p.host?`<button class="pokebtn" onclick="pokePlayer(${i})" title="Send ${esc(p.name)} a nudge">Poke</button><button class="kickbtn" onclick="kickPlayer(${i})" title="Remove ${esc(p.name)} from this room">Kick</button>`:""}</span>`).join("")}</div></div>`;
-  if(S.phase==="lobby"){
+  if(S.phase==="lobby"){const lobbyStart=h.length;
     h+=roomChatMarkup();
     if(!S.solo_mode&&S.points_enabled)h+=pointStandingsMarkup();
     if(!S.host)h+=raceSummaryMarkup();else h+=`<div class="card"><h2>Race settings</h2>${randomPicksMarkup()}<div class="row">
@@ -1340,6 +1340,7 @@ function draw(){
     if(S.solo_mode){const history=allSoloHistory(S);previousRaceHtml=soloHistoryMarkup(history);soloCoachHtml=soloCoachMarkup(history)}
     else if(S.last&&S.last.horses&&S.last.horses.length)previousRaceHtml=multiplayerPreviousRaceMarkup(S.last);
     const key=S.code+"|"+S.round+"|"+D;if(draftKey!==key){draftKey=key;planDraft=S.solo_mode?(S.your_plans||[]).map(p=>p?p.slice():Array(D).fill(0)):(S.your_plan?S.your_plan.slice():(S.your_last&&S.your_last.length===D?S.your_last.slice():null))}
+    const trainStart=h.length;
     if(S.solo_mode){
       const plans=Array.from({length:S.solo_horse_count},(_,i)=>planDraft?.[i]?.length===D?planDraft[i]:(S.your_plans?.[i]||Array(D).fill(0)));
       h+=`<div class="card"><h2>🎯 Level ${S.solo_level} · your team</h2><p class="mut">Your horse names and training stay the same across levels. Opponent training stays hidden. At results, rank 0 means that horse won the furlong; higher ranks mean it lost. Move points toward weak furlongs, save all plans, and retry.</p>${(S.your_horses||[]).map((z,i)=>`<span class="chip"><span class="dot" style="background:${z.color}"></span>${esc(z.name)}${z.stable?` <small>· ${esc(z.stable)}</small>`:""} · ${esc(z.jockey)}</span>`).join("")}</div>`;
@@ -1362,10 +1363,13 @@ function draw(){
         <p class="mut">${S.your_plan?"✓ Locked in. You can change it until the host starts. Nobody else can see it.":"Put points on each furlong: the numbers must add up to exactly 100."}</p></div>`;
       h+=pasteTrainingMarkup(false);
     }else {const YH=S.your_horse;h+=`<div class="card"><h2>Your assigned horse: ${esc(YH?.name||"Choose a horse above")}</h2><p class="mut">The host’s distance selects this horse’s training automatically. The training plan stays secret from you and all other players. Only Whip, Spur, and Block are yours to control.</p></div>`}
+    const trainEnd=h.length;
     if(S.host){const wait=S.players.filter(p=>!p.ready).map(p=>p.name);
       h+=`<div class="card"><button class="challengeStartButton" ${S.solo_mode?'id="challengeStart"':""} onclick="startRace()" ${wait.length||S.field_size<2?"disabled":""}>🏁 Start the race (${GAME_KEYS.start})</button>
       <span class="mut"> ${wait.length?"Waiting for: "+esc(wait.join(", ")):(S.field_size<2?"Add an AI horse or wait for a friend.":"Everybody is ready.")}</span></div>`}
     else h+=`<div class="card mut">Waiting for the host to start the race…</div>`;
+    // the Start button and the player's training come first, right under the room code; settings and the rest follow
+    h=h.slice(0,lobbyStart)+h.slice(trainEnd)+h.slice(trainStart,trainEnd)+h.slice(lobbyStart,trainStart);
     if(!S.solo_mode)h+=previousRaceHtml;
   }else{
     const R=S.result,key=S.code+"|"+S.round;
