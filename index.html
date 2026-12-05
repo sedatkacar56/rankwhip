@@ -423,14 +423,14 @@ function trackOptionsMarkup(cur){return Object.entries(TRACK_LOOKS).map(([k,t])=
 // Weather (looks only): the light over the track, and rain with splashes under the hooves.
 const RACE_WEATHERS={sunny:{name:"Sunny",icon:"☀️"},
   cloudy:{name:"Cloudy",icon:"☁️",sky:"brightness(.84) saturate(.7) contrast(.94)",ground:"brightness(.92) saturate(.85)",tint:"rgba(70,82,98,.12)"},
-  rain:{name:"Rain",icon:"🌧️",sky:"brightness(.66) saturate(.5) contrast(.9)",ground:"brightness(.8) saturate(.72)",tint:"rgba(38,50,68,.24)",rain:true}};
+  rain:{name:"Rain",icon:"🌧️",sky:"brightness(.78) saturate(.62) contrast(.93)",ground:"brightness(.9) saturate(.82)",tint:"rgba(38,50,68,.14)",rain:true}};
 function weatherOptionsMarkup(cur){return `<option value="auto" ${!RACE_WEATHERS[cur]?"selected":""}>🎲 Weather that suits the ground</option>`+Object.entries(RACE_WEATHERS).map(([k,w])=>`<option value="${k}" ${k===cur?"selected":""}>${w.icon} ${esc(w.name)}</option>`).join("")}
 function setRaceWeather(){act("/api/settings",{distance:S.distance,ai:+($("#ai")?.value??S.ai),weather:$("#raceWeather").value})}
 let RAIN_TILES=null;
 function rainTiles(){if(RAIN_TILES)return RAIN_TILES;const mk=(size,n,len,alpha,wid)=>{const c=document.createElement("canvas");c.width=c.height=size;const g=c.getContext("2d");g.lineCap="round";
     for(let i=0;i<n;i++){const x=Math.random()*size,y=Math.random()*size,l=len*(.7+Math.random()*.6);g.strokeStyle=`rgba(225,235,250,${(alpha*(.6+Math.random()*.4)).toFixed(2)})`;g.lineWidth=wid;
       for(const dy of [0,-size,size])for(const dx of [0,-size,size]){g.beginPath();g.moveTo(x+dx,y+dy);g.lineTo(x+dx-l*.18,y+dy+l);g.stroke()}}return c.toDataURL()};
-  RAIN_TILES={near:mk(240,26,22,.55,1.3),far:mk(160,30,13,.45,1)};return RAIN_TILES}
+  RAIN_TILES={near:mk(240,12,20,.42,1.2),far:mk(160,14,12,.35,1)};return RAIN_TILES}
 function weatherLayer(w){const W=RACE_WEATHERS[w];if(!W||(!W.tint&&!W.rain))return "";const t=W.rain?rainTiles():null;
   return `<div id="wx" style="background:${W.tint||"none"}">${W.rain?`<div class="drops far" style="background-image:url(${t.far})"></div><div class="drops" style="background-image:url(${t.near})"></div>`:""}</div>`}
 function groundLine(){const g=RACE_GROUNDS[(V&&V.ground)||"firm"],w=RACE_WEATHERS[V&&V.weather];return (w?`${w.icon} ${esc(w.name)} · `:"")+(g?`🌱 Ground: ${esc(g.name)}`:"")}
