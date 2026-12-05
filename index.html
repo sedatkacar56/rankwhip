@@ -111,9 +111,14 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 .layer{position:absolute;left:0;width:calc(100% + 2600px);background-repeat:repeat-x;background-position:0 0;will-change:transform}
 #world{position:absolute;left:0;top:0;height:100%;will-change:transform;z-index:1}
 #hoofs{position:absolute;inset:0;z-index:0;pointer-events:none}
-.vlane .hsprite::after{content:"";position:absolute;left:62%;top:23%;width:1.1%;height:27%;border-radius:2px;background:linear-gradient(#3a2414,#1a0e06);transform-origin:50% 0;transform:rotate(150deg);opacity:0;pointer-events:none;z-index:3}
-.vlane.whipping .hsprite::after{opacity:1;animation:whipswing .34s ease-in-out infinite}
-@keyframes whipswing{0%,100%{transform:rotate(150deg)}45%{transform:rotate(38deg)}}
+/* the jockey's crop: held in the hand, thin and tapered with a small flap at the tip; lifted back, a fast stroke down
+   onto the hindquarters, then a slower lift again */
+.vlane .hsprite::after{content:"";position:absolute;left:66%;top:25%;width:1.5%;height:24%;background:linear-gradient(#5a3a22 0 12%,#1d1712 12% 86%,#0b0908 86%);
+  clip-path:polygon(32% 0,68% 0,56% 86%,95% 87%,85% 100%,15% 100%,44% 86%);transform-origin:50% 0;transform:rotate(145deg);opacity:0;pointer-events:none;z-index:3}
+.vlane.driving .hsprite::after{left:64%;top:27%}
+.vlane.whipping .hsprite::after{opacity:1;animation:whipswing 1.3s infinite}
+@keyframes whipswing{0%{transform:rotate(145deg);animation-timing-function:ease-in-out}45%{transform:rotate(178deg);animation-timing-function:cubic-bezier(.7,0,.9,.6)}
+  57%{transform:rotate(58deg);animation-timing-function:ease-out}64%{transform:rotate(68deg);animation-timing-function:ease-in-out}88%,100%{transform:rotate(145deg)}}
 .real-horses .vlane .hsprite::before{content:"";position:absolute;left:10%;right:8%;top:88%;height:10%;background:radial-gradient(closest-side,rgba(0,0,0,.42),rgba(0,0,0,.18) 60%,transparent);pointer-events:none}#hoofs i{position:absolute;display:block;border-radius:50%;pointer-events:none}
 #hoofs .clod{border-radius:40% 55% 45% 50%;animation:clodfly .55s ease-out forwards}
 @keyframes clodfly{0%{transform:translate(0,0)}55%{transform:translate(calc(var(--dx)*.6),var(--dy))}100%{transform:translate(var(--dx),calc(var(--dy)*-.2));opacity:0}}
@@ -424,9 +429,11 @@ function raceRiding(v){const now=performance.now();if(v.spdT&&now-v.spdT<250)ret
   const running=v.frame>0&&!v.raceOver,mean=v.spd?v.spd.reduce((a,b)=>a+b,0)/v.spd.length:0,late=v.frame/FPS>=v.D-2;
   v.hs.forEach((_,i)=>{const L=$("#L"+i);if(!L)return;const ratio=running&&mean>0&&v.spd?v.spd[i]/mean:1,el=L.querySelector(".hsheet");
     if(el&&el._sprite){const ms=Math.round(el._sprite.ms*Math.max(.7,Math.min(1.3,1/ratio))/20)*20;if(el._ms!==ms){el._ms=ms;el.style.animationDuration=ms+"ms"}}
-    const pushing=running&&(L.dataset.power==="whip"||L.dataset.power==="spur"||(late&&ratio>1.03));L.classList.toggle("whipping",pushing);
+    // pushing: under Whip or Spur, or clearly faster than the field (6% anywhere, 3% in the last two furlongs);
+    // once pushing it keeps on until it is barely faster than the field, so the picture does not flicker
+    const need=L._push?(late?1.01:1.03):(late?1.03:1.06),pushing=running&&(L.dataset.power==="whip"||L.dataset.power==="spur"||ratio>need);L._push=pushing;L.classList.toggle("whipping",pushing);
     // only a horse that is pushing shows the driving frames; the frame keeps its place in the stride when the picture swaps
-    if(el&&L._calm&&L._drive){const want=pushing&&horseLook()==="push"?L._drive:L._calm;if(el._sprite!==want&&el.style.display!=="none"){el.style.backgroundImage=`url("${want.url}")`;el._sprite=want}}})}
+    if(el&&L._calm&&L._drive){const want=pushing&&horseLook()==="push"?L._drive:L._calm;if(el._sprite!==want&&el.style.display!=="none"){el.style.backgroundImage=`url("${want.url}")`;el._sprite=want}L.classList.toggle("driving",want===L._drive)}})}
 // Race ground (the going): one 2518x358 picture covering stage rows 250-608 in place of strips 4-6.
 const RACE_GROUNDS={hard:{name:"Hard",img:"assets/backgrounds/ground-hard.jpg",print:"rgba(90,80,40,.22)",rim:"rgba(170,160,100,.18)",clod:"#8a9a4a",clods:0.1},
   firm:{name:"Firm",img:"assets/backgrounds/ground-firm.jpg",print:"rgba(70,58,28,.38)",rim:"rgba(150,140,90,.25)",clod:"#6b8f3a",clods:0.25},
