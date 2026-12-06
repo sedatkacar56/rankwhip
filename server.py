@@ -1890,26 +1890,34 @@ def api(path, d):
         if target not in race_names or (kind == "block" and target == own_horse):
             raise Err("Block must target another horse in this race.")
         hold = None
-        own_push = next((e for e in room.get("power_events", []) if e["horse"] == own_horse and e.get("power") == "push" and e["start_frame"] <= cur < e["end_frame"]), None)
-        if kind == "push":
-            horse_now = next(h for h in room["result"]["horses"] if h["name"] == own_horse)
-            ranks_now = horse_now.get("base_ranks", horse_now["ranks"])
-            now_rank = float(ranks_now[min(len(ranks_now) - 1, int(cur // RACE_FPS))])
-            # first press holds the speed you have now; a press while a Push is running holds one step slower than that Push
-            hold = min(len(room["result"]["horses"]) - 1.0, own_push["hold"] + float(room.get("push_loss", 1))) if own_push else now_rank
-        if own_push and kind in ("push", "whip", "spur"):
-            own_push["end_frame"] = cur      # a new press ends the running Push at once (Whip and Spur replace it)
-        for event in room.get("power_events", []):
-            if event is own_push and kind in ("push", "whip", "spur"):
-                continue
-            if event["horse"] == target and event["start_frame"] <= cur < event["end_frame"]:
-                if kind == "shield" and event.get("power") == "shield":
-                    raise Err("Your horse already has an active Shield.")
-                if kind == "block" and event.get("power") == "shield":
-                    raise Err("That horse is protected by Shield.")
-                if kind not in ("shield",) and event.get("power") != "shield":
-                    raise Err("That horse already has an active power.")
-        event = dict(power=kind, horse=target, by=me["name"], shift=shift, start_frame=cur, end_frame=cur + duration)
+        start = cur
+        if kind in ("whip", "spur", "push"):
+            # presses are always counted: one made while this horse already has a power (or queued ones) is kept and starts the moment that one finishes
+            mine = [e for e in room.get("power_events", []) if e["horse"] == own_horse and e.get("power") != "shield" and e["end_frame"] > cur]
+            last = max(mine, key=lambda e: e["end_frame"]) if mine else None
+            if last:
+                start = last["end_frame"]
+            if start >= finish:
+                raise Err("Not enough race left to queue that power.")
+            duration = min(round(float(room.get("push_len", 0.25)) * RACE_FPS), finish - start) if kind == "push" else min(RACE_FPS, finish - start)
+            if kind == "push":
+                horse_now = next(h for h in room["result"]["horses"] if h["name"] == own_horse)
+                ranks_now = horse_now.get("base_ranks", horse_now["ranks"])
+                # first press of a chain holds the speed you have when it starts; each Push right after another holds one rank slower than it
+                if last and last.get("power") == "push":
+                    hold = min(len(room["result"]["horses"]) - 1.0, last["hold"] + float(room.get("push_loss", 1)))
+                else:
+                    hold = float(ranks_now[min(len(ranks_now) - 1, int(start // RACE_FPS))])
+        else:
+            for event in room.get("power_events", []):
+                if event["horse"] == target and event["start_frame"] <= cur < event["end_frame"]:
+                    if kind == "shield" and event.get("power") == "shield":
+                        raise Err("Your horse already has an active Shield.")
+                    if kind == "block" and event.get("power") == "shield":
+                        raise Err("That horse is protected by Shield.")
+                    if kind not in ("shield",) and event.get("power") != "shield":
+                        raise Err("That horse already has an active power.")
+        event = dict(power=kind, horse=target, by=me["name"], shift=shift, start_frame=start, end_frame=start + duration)
         if kind == "push":
             event["hold"] = hold
         room.setdefault("power_events", []).append(event)
