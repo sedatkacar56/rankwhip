@@ -194,7 +194,9 @@ def bend_simulate(room, upto=None, probe=None):
     base_ranks = [h.get("base_ranks", h["ranks"]) for h in horses]
     lane_no = [int(h.get("start_lane", i + 1)) for i, h in enumerate(horses)]
     idx = {h["name"]: i for i, h in enumerate(horses)}
-    manual = {idx[n] for n in (bend.get("manual") or []) if n in idx}
+    manual = {idx[n] for n in (bend.get("manual") or []) if n in idx}          # Auto is off: only presses move the horse
+    steer = {idx[n] for n in (bend.get("steer") or bend.get("manual") or []) if n in idx} | manual   # every human horse can press In / Out
+    hold = [-1] * count                                                         # after a press, an auto horse waits one furlong before moving by itself again
     cmds = {}
     for e in room.get("lane_events", []):
         cmds.setdefault(int(e["frame"]), []).append(e)
@@ -235,10 +237,11 @@ def bend_simulate(room, upto=None, probe=None):
         f = fr // RACE_FPS
         for e in cmds.get(fr, ()):
             i = idx.get(e["horse"])
-            if i is not None and i in manual:
+            if i is not None and i in steer:
                 ok, want = press_ok(i, e["dir"])
                 if ok:
                     tgt20[i] = want * M
+                    hold[i] = fr + RACE_FPS
         turn = bend_on_turn(bend, D, fr)
         istep, ex = [0.0] * count, [0.0] * count
         for i in range(count):
@@ -267,7 +270,7 @@ def bend_simulate(room, upto=None, probe=None):
         # automatic lane decisions, front horse first (manual horses wait for a press)
         occ = build_occ()
         for i in sorted(range(count), key=lambda k: (-pos[k], lane_no[k])):
-            if i in manual or lane20[i] != tgt20[i]:
+            if i in manual or lane20[i] != tgt20[i] or fr < hold[i]:
                 continue
             cur = lane20[i] // M
             moved = None
@@ -286,7 +289,7 @@ def bend_simulate(room, upto=None, probe=None):
     answer = None
     if probe is not None:
         i = idx.get(probe[0])
-        answer = bool(i is not None and i in manual and press_ok(i, probe[1])[0])
+        answer = bool(i is not None and i in steer and press_ok(i, probe[1])[0])
     return pos, extra, [x / M for x in lane20], answer
 
 
@@ -1642,6 +1645,7 @@ def api(path, d):
             room["result"]["bend"]["beyond"] = bool(room.get("bend_beyond"))
             room["result"]["bend"]["strength"] = float(room.get("bend_strength", 1.0))
             room["result"]["bend"]["moves"] = bool(room.get("bend_moves"))
+            room["result"]["bend"]["steer"] = [h["name"] for h in room["result"]["horses"] if room["result"]["bend"]["moves"] and not h["ai"]]
             room["result"]["bend"]["manual"] = [h["name"] for h in room["result"]["horses"]
                                                 if room["result"]["bend"]["moves"] and not h["ai"] and not room.get("lane_auto", {}).get(h["owner"], False)]
             if room.get("bend_demo"):
@@ -1752,8 +1756,8 @@ def api(path, d):
         if rc["state"] != "play":
             raise Err("Start or resume the race before changing lane.")
         own_horse = me["horse"]["name"]
-        if own_horse not in (room["result"]["bend"].get("manual") or []):
-            raise Err("Your horse changes lanes automatically (Auto is on).")
+        if own_horse not in (room["result"]["bend"].get("steer") or []):
+            raise Err("Only a player's own horse can be steered.")
         direction = -1 if str(d.get("dir", "")).lower() in ("in", "-1") else 1
         cur = int(math.ceil(frame_now(rc)))
         if cur >= room["result"]["distance"] * RACE_FPS:
