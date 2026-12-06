@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Family Race</title>
 <style>
 :root{--bg:#f5f1e8;--card:#fff;--ink:#1d2a24;--mut:#667;--acc:#1f7a4d;--acc2:#e0a800;--bad:#b3261e;--line:#d9d2c0;--gold:#ffe9a8;--silver:#e6e9ee;--bronze:#f1d2b5}
@@ -429,7 +432,7 @@ function sceneryMode(){const h=hostLook();return h&&h.scenery?h.scenery:(LAY.sce
 function gateOn(){const h=hostLook();return h&&typeof h.gate==="boolean"?h.gate:LAY.gate!==false}
 function sceneryCrop(vh){const v=sceneryMode();return v in SCENERY_CROP?SCENERY_CROP[v]:(vh<600?110:0)}
 function setScenery(v){LAY.scenery=v;lsSet("frLay2",LAY);syncRoomLook();fitRaceOnlyStage();if(V)vLayout()}
-function fitRaceOnlyStage(){const stage=$("#raceStage"),view=$("#view");if(!stage||!view)return;const vh=view.clientHeight||728,crop=raceOnlyView?sceneryCrop(vh):0,bar=mobileRaceTakeover?($("#powerbar")?.offsetHeight||0)+8:0,scale=raceOnlyView?Math.min(1,Math.max(.35,bar?(vh-bar)/(662-crop):vh/(crop?690-crop:728))):1;/* phone pop-up: the lowest lane ends above the power bar *//* short screens (phone held sideways): skip the sky so the track fills the height */if(V){V.stageScale=scale;V.stageCrop=crop}stage.style.setProperty("--crop",crop+"px");stage.style.width=(view.clientWidth/scale)+"px";stage.style.height="728px";stage.style.transform=(crop?`translateY(${-crop*scale}px) `:"")+(scale<1?`scale(${scale})`:"");stage.style.transformOrigin="top left"}
+function fitRaceOnlyStage(){const stage=$("#raceStage"),view=$("#view");if(!stage||!view)return;const vh=view.clientHeight||728,crop=raceOnlyView?sceneryCrop(vh):0,bar=mobileRaceTakeover?($("#powerbar")?.offsetHeight||0)+8:0,scale=raceOnlyView?Math.min(1,Math.max(.35,bar?(vh-bar)/(662-crop):vh/(crop?690-crop:728))):1;/* phone pop-up: the lowest lane ends above the power bar *//* short screens (phone held sideways): skip the sky so the track fills the height */if(V){V.stageScale=scale;V.stageCrop=crop}stage.style.setProperty("--crop",crop+"px");if(V&&V.laneGap!=null&&Math.abs((V._boost||1)-phoneBoost())>.02)requestAnimationFrame(()=>{if(V)vLayout()});stage.style.width=(view.clientWidth/scale)+"px";stage.style.height="728px";stage.style.transform=(crop?`translateY(${-crop*scale}px) `:"")+(scale<1?`scale(${scale})`:"");stage.style.transformOrigin="top left"}
 function applyRaceOnlyView(){document.body.classList.toggle("race-only-mode",raceOnlyView);document.body.classList.toggle("mobile-race-takeover",raceOnlyView&&mobileRaceTakeover);const shell=$("#raceFocusShell"),card=shell?.parentElement;if(card)card.classList.toggle("race-only-card",raceOnlyView);const b=$("#raceOnlyBtn");if(b){b.textContent=raceOnlyView?"← Back":"🏇 Watch race full screen";b.setAttribute("aria-pressed",raceOnlyView?"true":"false")}fitRaceOnlyStage();requestAnimationFrame(()=>{layoutPanels();layoutLiveBoard();placeMobilePowerbar();if(V)vLayout()})}
 function toggleRaceOnlyView(){raceOnlyView=!raceOnlyView;if(raceOnlyView)mobileRaceTakeover=isPhoneLayout();else{mobileRaceTakeover=false;leaveRaceFullscreen()}applyRaceOnlyView()}
 function isPhoneLayout(){return matchMedia("(max-width: 900px), (pointer: coarse)").matches}
@@ -714,7 +717,7 @@ function bendBuild(vw){const st=$("#raceStage");$("#bendStrips")?.remove();const
 function bendClear(v){$("#bendStrips")?.remove();document.querySelectorAll("#raceStage > .layer").forEach(l=>l.style.visibility="");if(v.bend){v.bend=null;vLayout()}}
 function bendTrack(v,vw,x){const TS=(LAY.bend===true||(v.bendRule&&LAY.bend!==false))?trackShape(raceTrackKey()):null;if(!TS||v.laneGap==null){if(v.bend||$("#bendStrips"))bendClear(v);return}
   const lf=Math.max(0,Math.min(v.D,v.frame/FPS)),u=v.raceOver?null:bendTurnAt(TS,raceStartAt(TS,v.D)+lf),B=v.bend||(v.bend={A:0,u:0});
-  const want=u==null?0:Math.min(1,u*5,(1-u)*5)*Math.min(90,vw*.07);B.A+=(want-B.A)*.06;if(u!=null)B.u=u;
+  const want=u==null?0:Math.min(1,u*5,(1-u)*5)*Math.min(120,Math.min(90,vw*.07)*phoneBoost());B.A+=(want-B.A)*.06;if(u!=null)B.u=u;
   if(B.A<.4&&u==null){if($("#bendStrips"))bendClear(v);else v.bend=null;return}
   if(!$("#bendStrips")||B.vw!==vw){B.vw=vw;B.sw=bendBuild(vw).sw}
   B.c=vw*B.u;B.span=Math.max(B.c,vw-B.c,1);
@@ -1425,9 +1428,12 @@ function applyRunnerSprites(v){document.body.classList.toggle("real-horses",real
     if(hz.name===myHorse()){realSprite(lane,silks,coat,"real","whip").then(sp=>{if(V!==v)return;const L=$("#L"+i);if(L)L._whip=sp}).catch(()=>{});if(S?.push_on)realSprite(lane,silks,coat,"real","push").then(sp=>{if(V!==v)return;const L=$("#L"+i);if(L)L._push=sp}).catch(()=>{})}});
   v.hs.forEach((hz,i)=>{if(hz.ai||realLane(i))return;const lane=i+1,coat=cleanHorseCoat(hz.horse_coat),design=Number(hz.horse_design)||designForLane(lane);if(!hz.silks&&!coat&&design===designForLane(lane))return;
   runnerSprite(design,lane,hz.silks||null,coat).then(sp=>{if(V!==v)return;showSheet($("#L"+i)?.querySelector(".hsprite"),sp)}).catch(()=>{})})}
-function vLayout(){if(!V)return;const requested=LAY.size/100;let hh,gap,top;
+// On a small screen (a phone held sideways) the whole race picture is shrunk to fit, so horses and bends look tiny.
+// Grow them back a little in proportion (laptop-size screens are not shrunk, so they stay exactly as they were).
+function phoneBoost(){const sc=V?.stageScale||1;return sc<1?Math.min(1.6,Math.pow(1/Math.max(sc,.3),.8)):1}
+function vLayout(){if(!V)return;const boost=phoneBoost(),requested=LAY.size/100*boost;V._boost=boost;let hh,gap,top;
   {/* field runs along the upper rail: the first horse's hooves sit just below the fence (stage y 258), the rest stack down to y 650;
-     horse size and spacing can be adjusted, saved per browser */const feet0=258,span=650-feet0,n=Math.max(1,V.n);hh=Math.min(HORSE_MAX_H,n>1?span/((n-1)*LANE_STEP):HORSE_MAX_H)*requested;const fit=n>1?Math.max(3,span/(n-1)):0;gap=n>1?(LAY.gap==null?Math.min(fit,hh*LANE_STEP):Math.min(fit,Number(LAY.gap))):0;top=feet0-hh*.92+hh*.37}
+     horse size and spacing can be adjusted, saved per browser */const feet0=258+(boost-1)*70,span=650-feet0,n=Math.max(1,V.n);hh=Math.min(HORSE_MAX_H,n>1?span/((n-1)*LANE_STEP):HORSE_MAX_H)*requested;const fit=n>1?Math.max(3,span/(n-1)):0;gap=n>1?(LAY.gap==null?Math.min(fit,hh*LANE_STEP):Math.min(fit,Number(LAY.gap))):0;top=feet0-hh*.92+hh*.37}
   const w=hh*1.6;V.spriteW=w;V.laneTop=top;V.laneGap=gap;V.laneHH=hh;
   V.hs.forEach((hz,i)=>{const L=$("#L"+i),im=L.firstChild;L.style.top=(top+i*gap)+"px";L.style.removeProperty("--lean");L.style.setProperty("--power-left",`${-w-4}px`);L.style.setProperty("--power-top",`${-hh*.37-6}px`);L.style.setProperty("--power-width",`${w+8}px`);L.style.setProperty("--power-height",`${hh+12}px`);im.style.width=w+"px";im.style.height=hh+"px";im.style.top=(-hh*.37)+"px";
     const N=$("#N"+i),lh=Math.max(10,Math.min(17,gap+1));N._w=0;N.style.top=(top+i*gap+hh*.12)+"px";N.style.lineHeight=lh+"px";N.style.fontSize=(lh-4)+"px";N.style.display=LAY.names?"":"none"});placeFurlongBadge();vRender()}
