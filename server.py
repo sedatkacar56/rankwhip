@@ -115,9 +115,36 @@ RACE_RUNON = 10
 BEND_TRACKS = {"bluegrass": dict(lap=8.0, finish=1.4203851277396535, turns=[(2.0, 4.0), (6.0, 8.0)])}
 
 
-def bend_info(track):
+def bend_in_turn(b, pos):
+    """Strictly inside a turn (the exact edge counts as straight)."""
+    m = pos % b["lap"]
+    return any(a < m < e for a, e in b["turns"])
+
+
+def bend_finish(track, distance):
+    """Where the finish post stands in Track bend mode. The race never starts on a bend (the first furlong lies on a straight) and
+    the finish should be smooth too (the last 2 furlongs on a straight). The start is moved to a straight and the finish falls
+    where the distance ends. Order of preference: last 2 furlongs straight, else last furlong straight, then the finish nearest
+    the course's usual finish post."""
+    b = BEND_TRACKS[track]
+    lap, best = b["lap"], None
+    for i in range(int(lap * 100)):
+        start = i / 100.0
+        if any(bend_in_turn(b, start + k / 20.0) for k in range(21)):
+            continue
+        fin = (start + distance) % lap
+        tier = 0 if not any(bend_in_turn(b, fin - 2 + k / 10.0) for k in range(0, 21)) else \
+            1 if not any(bend_in_turn(b, fin - 1 + k / 20.0) for k in range(0, 21)) else 2
+        gap = min(abs(fin - b["finish"]), lap - abs(fin - b["finish"]))
+        key = (tier, round(gap, 3))
+        if best is None or key < best[0]:
+            best = (key, round(fin, 2))
+    return best[1] if best else b["finish"]
+
+
+def bend_info(track, distance):
     b = BEND_TRACKS.get(track)
-    return dict(track=track, lap=b["lap"], finish=b["finish"], turns=[list(t) for t in b["turns"]]) if b else None
+    return dict(track=track, lap=b["lap"], finish=bend_finish(track, distance), turns=[list(t) for t in b["turns"]]) if b else None
 
 
 def bend_on_turn(bend, distance, frame_start):
@@ -747,7 +774,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_tracks=sorted(BEND_TRACKS), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_tracks=sorted(BEND_TRACKS), bend_finish=(bend_finish(room.get("track"), room["distance"]) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1242,6 +1269,12 @@ def api(path, d):
             if d["weather"] not in RACE_WEATHERS:
                 raise Err("Choose one of the available weathers.")
             room["weather"] = d["weather"]
+        if "bend_demo" in d:
+            want_demo = bool(d["bend_demo"])
+            if want_demo != bool(room.get("bend_demo")):
+                room["bend_demo"] = want_demo
+                add_room_message(room, "Room", ("🧪 Bend demo is ON: every horse runs at the same speed (rank 0), so you can see how the bends and start lanes change the order. Training does not matter in this race."
+                                                 if want_demo else "🧪 Bend demo is OFF."), "system")
         if "bend_mode" in d:
             want_bend = bool(d["bend_mode"])
             if want_bend != bool(room.get("bend_mode")):
@@ -1405,8 +1438,14 @@ def api(path, d):
         rnd.shuffle(lane_order)
         for horse, lane in zip(room["result"]["horses"], lane_order):
             horse["start_lane"] = lane
-        if room.get("bend_mode") and bend_info(room["result"]["track"]):
-            room["result"]["bend"] = bend_info(room["result"]["track"])
+        if room.get("bend_mode") and room["result"]["track"] in BEND_TRACKS:
+            room["result"]["bend"] = bend_info(room["result"]["track"], room["distance"])
+            if room.get("bend_demo"):
+                # demo: every horse runs the same base speed (rank 0) in every furlong, so only the bends and lanes change the order
+                for horse in room["result"]["horses"]:
+                    horse["base_ranks"] = [0] * room["distance"]
+                    horse["ranks"] = [0] * room["distance"]
+                    horse["total"] = 0
             apply_power_events(room)
         update_race_points(room)
         room["power_events"] = []
