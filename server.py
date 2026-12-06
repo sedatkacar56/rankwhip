@@ -367,7 +367,7 @@ def bend_extra(count, base, lane, beyond=False, strength=1.0):
     return float(cost) if beyond else max(0.0, min(count - 1.0, base + cost) - base)
 POWER_TYPES = {"whip", "spur", "block", "shield"}
 POWER_EFFECT_TYPES = {"whip", "spur", "block"}
-DEFAULT_POWER_EFFECTS = {"whip": 0.25, "spur": 0.5, "block": 0.25}
+DEFAULT_POWER_EFFECTS = {"whip": 0.5, "spur": 1.0, "block": 0.5}      # share of the field a power moves a horse: Spur reaches rank 0, Whip and Block are half of that
 SILKS_COLOUR_IDS = set(range(1, 25))
 SILKS_CAP_PATTERNS = {0, 1, 2, 3, 5}
 
