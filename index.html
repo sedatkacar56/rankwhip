@@ -109,8 +109,6 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 #view{position:relative;overflow:hidden;border:1px solid #0004;border-radius:10px;background:#3b7a3b;height:728px;margin:8px 0;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}#view.is-panning{cursor:grabbing}#view img{-webkit-user-drag:none;user-select:none}
 #raceStage{position:relative;width:100%;height:728px}
 .look-guest .host-look{display:none!important}
-.tv-turn{position:absolute;inset:0;z-index:36;opacity:0;pointer-events:none;transition:opacity .35s}.tv-turn.on{opacity:1}.tv-turn canvas{width:100%;height:100%;display:block}
-.tv-cap{position:absolute;left:14px;top:96px;background:#000a;color:#fff;font:700 15px system-ui,sans-serif;padding:5px 10px;border-radius:8px}
 .block-ask{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:200;background:#fffdf6;border:2px solid #1f7a4a;border-radius:14px;padding:14px 18px;box-shadow:0 10px 40px #0005;max-width:min(92vw,520px);font-size:15px;line-height:1.5}
 .block-ask .row{margin-top:10px;gap:8px}
 .trackmap-box{flex-basis:100%;width:100%;margin:6px 0}.trackmap{width:100%;max-width:640px;height:auto;border-radius:12px;display:block;border:1px solid #0003}
@@ -138,7 +136,7 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 .pole{position:absolute;top:250px;height:280px;width:2px;background:#ffffff55}
 .sign{position:absolute;top:24px;width:50px;height:50px;background:url(assets/track/mr.png);font:bold 14px Arial,sans-serif;color:#000;text-align:center;padding-top:14px;margin-left:-25px}
 .fline{position:absolute;top:250px;height:280px;width:10px;background:repeating-linear-gradient(#fff 0 10px,#111 10px 20px)}
-.vlane{position:absolute;left:0;height:44px}.vlane .hsprite{position:absolute;z-index:1;width:112px;height:70px;top:-26px;transform:translateX(-100%) scale(var(--hz,1));transform-origin:right center}.vlane .hsprite img,.vlane .hsprite canvas{position:absolute;inset:0;width:100%;height:100%;transform:none}.vlane .hsprite .horseColorCanvas{z-index:2;display:none}.horse-look-picker{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.horse-look-picker .look{display:flex;flex-direction:column;align-items:center;gap:2px;width:92px;padding:4px;background:#fff;color:#222;border:2px solid #0002;border-radius:8px}.horse-look-picker .look img{width:80px;height:50px;object-fit:contain}.horse-look-picker .look.on{border-color:#1b7f4a;box-shadow:0 0 0 2px #1b7f4a55;background:#eefaf2}.horse-look-picker .lane-look{display:flex;align-items:center;justify-content:center;width:80px;height:50px;font-size:28px}.track-title{position:absolute;left:50%;top:360px;transform:translateX(-50%);z-index:10001;pointer-events:none;text-align:center;padding:14px 38px 12px;border:1px solid #d9c27a;border-radius:4px;background:linear-gradient(#0f2a1ccc,#08180fe6);box-shadow:0 0 0 4px #0f2a1c88,0 10px 30px #0008;color:#f3e7c0;font-family:Georgia,"Times New Roman",serif;animation:trackTitle 4.2s ease forwards}.track-title small{display:block;font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:#d9c27a}.track-title b{display:block;font-size:34px;font-weight:normal;letter-spacing:.04em;margin:2px 0}.track-title span{display:block;font-size:14px;font-style:italic;color:#e8dcb0}.track-title.with-map{animation-duration:5.2s;top:250px}.track-title .us-map{width:230px;margin:8px auto 0}.track-title .going{display:block;margin-top:6px;font-style:normal;font-size:16px;letter-spacing:.08em;color:#ffe9a8}.track-badge .going{display:block;font-style:normal;font-size:12px;color:#ffe9a8;margin-top:2px}
+.vlane{position:absolute;left:0;height:44px}.vlane .hsprite{position:absolute;z-index:1;width:112px;height:70px;top:-26px;transform:translateX(-100%) scale(var(--hz,1)) rotate(var(--lean,0deg));transform-origin:right center}.vlane .hsprite img,.vlane .hsprite canvas{position:absolute;inset:0;width:100%;height:100%;transform:none}.vlane .hsprite .horseColorCanvas{z-index:2;display:none}.horse-look-picker{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.horse-look-picker .look{display:flex;flex-direction:column;align-items:center;gap:2px;width:92px;padding:4px;background:#fff;color:#222;border:2px solid #0002;border-radius:8px}.horse-look-picker .look img{width:80px;height:50px;object-fit:contain}.horse-look-picker .look.on{border-color:#1b7f4a;box-shadow:0 0 0 2px #1b7f4a55;background:#eefaf2}.horse-look-picker .lane-look{display:flex;align-items:center;justify-content:center;width:80px;height:50px;font-size:28px}.track-title{position:absolute;left:50%;top:360px;transform:translateX(-50%);z-index:10001;pointer-events:none;text-align:center;padding:14px 38px 12px;border:1px solid #d9c27a;border-radius:4px;background:linear-gradient(#0f2a1ccc,#08180fe6);box-shadow:0 0 0 4px #0f2a1c88,0 10px 30px #0008;color:#f3e7c0;font-family:Georgia,"Times New Roman",serif;animation:trackTitle 4.2s ease forwards}.track-title small{display:block;font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:#d9c27a}.track-title b{display:block;font-size:34px;font-weight:normal;letter-spacing:.04em;margin:2px 0}.track-title span{display:block;font-size:14px;font-style:italic;color:#e8dcb0}.track-title.with-map{animation-duration:5.2s;top:250px}.track-title .us-map{width:230px;margin:8px auto 0}.track-title .going{display:block;margin-top:6px;font-style:normal;font-size:16px;letter-spacing:.08em;color:#ffe9a8}.track-badge .going{display:block;font-style:normal;font-size:12px;color:#ffe9a8;margin-top:2px}
 .us-map svg{display:block;width:100%;height:auto}.us-map .state path{fill:#2d5a3f}.us-map .borders path{fill:none;stroke:#0d2418;stroke-width:1}.us-map .separator1,.us-map circle{display:none}.us-map path{outline:none!important;box-shadow:none!important}.us-map path.track-state{fill:#e9c75c;stroke:#fff6d0;stroke-width:1.5;filter:drop-shadow(0 0 6px #ffd86b)}
 .track-badge{position:absolute;left:10px;top:600px;z-index:8;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border:1px solid #d9c27a99;border-radius:4px;background:#0f2a1cd9;color:#f3e7c0;font-family:Georgia,"Times New Roman",serif;pointer-events:none;box-shadow:0 4px 14px #0006}.track-badge .us-map{width:96px}.track-badge b{display:block;font-size:14px;font-weight:normal}.track-badge span{display:block;font-size:11px;font-style:italic;color:#e8dcb0}
 @keyframes trackTitle{0%{opacity:0;transform:translate(-50%,-8px)}12%,78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}.coat-editor{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px;padding:8px;border:1px dashed #1b7f4a66;border-radius:8px;background:#f6fbf6}.coat-editor[hidden]{display:none}.coat-editor b{width:100%}.coat-editor select{font-size:16px}.look-preview-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}.look-preview{position:relative;width:240px;height:150px;max-width:100%;background:linear-gradient(#cfe8c3,#8fc27a);border-radius:10px;overflow:hidden}.look-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.look-preview .hsheet{inset:0}
@@ -546,7 +544,7 @@ async function railLayersHtml(look,nearTop){const st=railStyle();if(st==="classi
   if(look.top)h+=`<div class="layer rail-x" style="top:${RAIL_FAR+40}px;height:${250-RAIL_FAR-40}px;background-image:url(${grass});background-size:${TILE}px 120px;background-position:0 -40px;-webkit-mask-image:linear-gradient(transparent,#000 12px);mask-image:linear-gradient(transparent,#000 12px)"></div><div class="layer rail-x" style="top:${RAIL_FAR+RAIL_TOP}px;height:${RAIL_H}px;background-image:url(${rail});background-size:${TILE}px ${RAIL_H}px"></div>`;
   h+=`<div class="layer rail-x" style="top:${nearTop}px;height:120px;background-image:url(${grass});background-size:${TILE}px 120px"></div><div class="layer rail-x" style="top:${nearTop+RAIL_TOP}px;height:${RAIL_H}px;background-image:url(${rail});background-size:${TILE}px ${RAIL_H}px"></div>`;return h}
 // put the chosen rails into the race view (after it is drawn, and whenever the choice changes)
-async function applyRails(){const st=$("#raceStage"),world=$("#world");if(!st||!world)return;st.querySelectorAll(".rail-x").forEach(e=>e.remove());const look=TRACK_LOOKS[S?.result?.track]||TRACK_LOOKS[S?.track]||TRACK_LOOKS.classic,nearTop=LAYERS.slice(0,6).reduce((a,b)=>a+b,0);
+async function applyRails(){const st=$("#raceStage"),world=$("#world");if(!st||!world)return;$("#bendStrips")?.remove();st.querySelectorAll(".rail-x").forEach(e=>e.remove());const look=TRACK_LOOKS[S?.result?.track]||TRACK_LOOKS[S?.track]||TRACK_LOOKS.classic,nearTop=LAYERS.slice(0,6).reduce((a,b)=>a+b,0);
   const h=await railLayersHtml(look,nearTop);if(!h||!$("#world"))return;world.insertAdjacentHTML("beforebegin",h);if(V&&typeof vRender==="function")try{vRender()}catch(e){}}
 function setRail(v){LAY.rail=v;lsSet("frLay2",LAY);applyRails()}
 // ===== Whole-track view (looks only: never changes who wins) =====
@@ -621,7 +619,7 @@ function toggleTrackView(){UI.map=!UI.map;const b=$("#mapbtn");if(b)b.classList.
 // each horse's sideways place: from its starting stall, every horse moves in toward the rail when there is room, and stays out
 // when a horse is beside it or just in front on the inside (so faster horses go round the outside). Same for everyone: it comes
 // from the positions of the race the server already decided.
-function updateRaceLanes(v){if(v._latFrame===v.frame&&v.mapD)return;v._latFrame=v.frame;const N=v.hs.length,slot=1/Math.max(1,N-1),lead=Math.max(...v.pos);if(!v.lat)v.lat=v.hs.map((z,i)=>((z.start_lane||i+1)-1)*slot);
+function updateRaceLanes(v){const N=v.hs.length,slot=1/Math.max(1,N-1),lead=Math.max(...v.pos);if(!v.lat)v.lat=v.hs.map((z,i)=>((z.start_lane||i+1)-1)*slot);
   const lf=Math.max(0,Math.min(v.D,v.frame/FPS)),d=v.hs.map((z,i)=>v.raceOver||v.fin[i]!=null?v.D:Math.max(0,Math.min(v.D,lf-(lead-v.pos[i])/200*MAP_GAP)));
   const ord=v.hs.map((_,i)=>i).sort((a,b)=>d[b]-d[a]),placed=[],tgt=new Array(N);
   for(const i of ord){let k=0;for(;k<N;k++){const lat=k*slot;if(!placed.some(j=>Math.abs(d[j]-d[i])<1.6*MAP_GAP&&Math.abs(tgt[j]-lat)<slot*.9))break}tgt[i]=k*slot;placed.push(i)}
@@ -629,75 +627,32 @@ function updateRaceLanes(v){if(v._latFrame===v.frame&&v.mapD)return;v._latFrame=
 function drawRaceTrackMap(){const v=V,cv=$("#tmapCv");if(!v||!cv||!UI.map)return;const key=raceTrackKey();if(!TRACK_SHAPES[key]){$("#tmapCap").textContent="The whole-track view is ready for Bluegrass Downs so far.";cv.getContext("2d").clearRect(0,0,cv.width,cv.height);return}
   updateRaceLanes(v);const me=myHorse();drawTrackMap(cv,key,v.D,v.hs.map((z,i)=>({d:v.mapD[i],lat:v.lat[i],color:z.color,num:z.start_lane||i+1,mine:!!me&&z.name===me})),{ground:S?.result?.ground||S?.ground,pad:110,bg:"#2f6a2a"});
   const S2=trackShape(key);$("#tmapCap").textContent=`${TRACK_LOOKS[key]?.name||""} · ${v.D} furlongs · ${S2.lap}-furlong lap · inside horses save ground on the turns`}
-// ===== TV camera on the turns (optional, looks only: who wins never changes) =====
-// When the leader reaches a turn the camera cuts to a painted turn: first horses running away into the bend, then coming
-// back toward the camera out of it. Pictures by ChatGPT; paths below are measured on them (1920x1080), in running order.
-const TV={scenes:["assets/backgrounds/turn-scene-1.png?v=1","assets/backgrounds/turn-scene-2.png?v=1"],sheets:{away:"assets/backgrounds/horse-turn-away.png?v=2",toward:"assets/backgrounds/horse-turn-toward.png?v=2"},
-  // [x, y, half the track's width there]; the inside rail is on the horses' left
-  paths:[[[520,1075,420],[1000,905,330],[1380,745,240],[1600,600,150],[1700,480,85],[1690,400,48]],
-         [[760,402,34],[420,440,60],[190,560,120],[230,760,230],[640,950,340],[1250,1075,430]]],
-  sheet:["away","toward"],grow:{toward:{4:1.19}},sc:.6,horseH:[[330,60],[1080,560]]};
-const TV_IMG={},TV_SPR=new Map();
-function tvLoad(src){return TV_IMG[src]||(TV_IMG[src]=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("turn picture missing"));im.src=src}))}
-// one horse's sheet in its coat and silks: the jockey (the top 40% of the rider column under the helmet) gets the silks,
-// the rest of the grey horse is shaded in its coat colour; frames are drawn feet-down at the same spot
-// one horse's sheet in its coat and silks, painted part by part from ChatGPT's colour map (same pixels as the picture):
-// red body, blue mane and tail, green lower legs, yellow hooves/socks, orange face, magenta saddle cloth,
-// cyan jacket, purple sleeves, white trousers, black cap, grey saddle and boots
-const TV_ZONE=[[255,0,0,"body"],[0,0,255,"mane"],[0,255,0,"legs"],[255,255,0,"hoof"],[255,128,0,"face"],[255,0,255,"cloth"],[0,255,255,"jacket"],[128,0,255,"sleeves"],[255,255,255,"trousers"],[0,0,0,"cap"],[128,128,128,"tack"]];
-function tvSprite(kind,coat,silks,cloth){coat=coat||HORSE_COAT_DEFAULT;const key=kind+"|"+JSON.stringify(coat)+"|"+JSON.stringify(silks)+"|"+cloth;if(TV_SPR.has(key))return TV_SPR.get(key);
-  const src=TV.sheets[kind],zsrc=src.replace(".png","-zones.png");
-  const p=Promise.all([tvLoad(src),tvLoad(zsrc)]).then(([im,zm])=>{const F=400,f=Math.round(F*TV.sc),W=f*9,mk=smooth=>{const c=document.createElement("canvas");c.width=W;c.height=f;const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingEnabled=smooth;g.imageSmoothingQuality="high";return [c,g]},[c,g]=mk(true),[zc,zg]=mk(false);
-    for(let k=0;k<9;k++){const gr=(TV.grow[kind]||{})[k]||1,w=f*gr,dx=k*f+(f-w)/2,dy=(f-w)*379/400;g.drawImage(im,k*F,0,F,F,dx,dy,w,w);zg.drawImage(zm,k*F,0,F,F,dx,dy,w,w)}
-    const id=g.getImageData(0,0,W,f),d=id.data,z=zg.getImageData(0,0,W,f).data,n=W*f,part=new Array(n),lum=new Float32Array(n),sum={},cnt={};
-    for(let i=0;i<n;i++){const q=i*4;if(d[q+3]<8)continue;lum[i]=.299*d[q]+.587*d[q+1]+.114*d[q+2];let best="body",bd=1e9;if(z[q+3]>40)for(const [r,gg,b,nm] of TV_ZONE){const e=(z[q]-r)**2+(z[q+1]-gg)**2+(z[q+2]-b)**2;if(e<bd){bd=e;best=nm}}part[i]=best;sum[best]=(sum[best]||0)+lum[i];cnt[best]=(cnt[best]||0)+1}
-    const mid=nm=>(sum[nm]||200*(cnt[nm]||1))/(cnt[nm]||1);
-    // per frame: where the cyan jacket ends (black under it is the jockey's back and seat), the green legs' height for stockings
-    const fr=[];for(let k=0;k<9;k++){let cy0=f,cy1=-1,ly0=f,ly1=-1;for(let y=0;y<f;y++)for(let x=k*f;x<(k+1)*f;x++){const pp=part[y*W+x];if(pp==="jacket"){cy0=Math.min(cy0,y);cy1=Math.max(cy1,y)}if(pp==="legs"){ly0=Math.min(ly0,y);ly1=Math.max(ly1,y)}}fr.push({cy0,cy1,ly0,ly1})}
-    const body=COAT_RGB[coat.body]||COAT_RGB.bay,mane=coat.mane==="same"?body:(MANE_RGB[coat.mane]||MANE_RGB.black),white=[246,244,238],blackL=MANE_RGB.black,hoofC=[58,50,44],pat=coat.pattern||"none",
-      J=silkRgb(silks?.jacket??1),Sl=silkRgb(silks?.sleeves??silks?.jacket??1),T=silkRgb(silks?.trousers??16),Cp=silkRgb(silks?.cap??silks?.jacket??1),CL=hexRgb(cloth||"#ffffff"),tack=[70,58,48];
-    for(let i=0;i<n;i++){const pp=part[i];if(!pp)continue;const q=i*4,x=i%W,y=(i-x)/W,F0=fr[Math.floor(x/f)];let col,s=lum[i]/mid(pp);
-      if(pp==="body"||pp==="face"){col=body;
-        if(pat==="leopard"){col=coatDapple(x,y)<.34?body:white}
-        else if(pat==="blanket"&&y<F0.ly0-.08*f){col=coatDapple(x,y)<.3?body:white}
-        else if(pat==="tobiano"&&coatNoise(x,y,22,3)>.56)col=white
-        else if(pat==="overo"&&y>F0.ly0-.16*f&&coatNoise(x,y,16,5)>.5)col=white
-        else if(pat==="sabino"&&y>F0.ly0-.06*f)col=white;
-        if(pp==="face"&&kind==="toward"&&coat.face!=="none"){const fx=(x%f)/f;if(Math.abs(fx-.5-(.02))<(coat.face==="blaze"?.035:coat.face==="stripe"?.015:.02)&&(coat.face!=="star"||y<f*.36))col=white}
-        s=pp==="face"?lum[i]/mid("body"):s}
-      else if(pp==="mane")col=mane;
-      else if(pp==="legs"){col=coat.legs==="black"?blackL:body;if(pat==="sabino"||(coat.socks==="stockings"&&y>F0.ly0+(F0.ly1-F0.ly0)*.55)||(coat.socks==="socks"&&y>F0.ly0+(F0.ly1-F0.ly0)*.8))col=white}
-      else if(pp==="hoof"){col=coat.socks!=="none"&&coat.socks?white:hoofC}
-      else if(pp==="cloth")col=CL;
-      else if(pp==="jacket")col=J;else if(pp==="sleeves"){if(kind==="toward"&&y>F0.cy1){col=body;s=lum[i]/mid("body")}else col=kind==="toward"?J:Sl}else if(pp==="trousers")col=T;
-      else if(pp==="cap"){if(F0.cy1>0&&y>F0.cy1){col=y<F0.cy1+(F0.cy1-F0.cy0+4)*1.2?J:T;s=lum[i]/mid("trousers")}else col=Cp}
-      else col=tack;
-      s=Math.max(.4,Math.min(1.35,s));d[q]=Math.min(255,col[0]*s);d[q+1]=Math.min(255,col[1]*s);d[q+2]=Math.min(255,col[2]*s)}
-    g.putImageData(id,0,0);return {cv:c,f}});p.catch(()=>TV_SPR.delete(key));TV_SPR.set(key,p);return p}
-function tvPathAt(P,t){t=Math.max(0,Math.min(1,t));const n=P.length-1,u=t*n,i=Math.min(n-1,Math.floor(u)),a=P[i],b=P[i+1],r=u-i,x=a[0]+(b[0]-a[0])*r,y=a[1]+(b[1]-a[1])*r,hw=a[2]+(b[2]-a[2])*r,dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return {x,y,hw,nx:dy/l,ny:-dx/l}}
-// where the leader is in a turn: [which turn half 0/1, 0..1 through that half], or null on a straight
-function tvTurnPhase(S,s){if(!S.turns){S.turns=[];let inT=false,a=0;for(let u=0;u<=S.lap+.01;u+=.02){const t=trackTurn(S,u)>.5;if(t&&!inT){inT=true;a=u}if(!t&&inT){inT=false;S.turns.push([a,u])}}}
-  const lap=S.lap,m=((s%lap)+lap)%lap;for(const [a,b] of S.turns)if(m>=a&&m<b){const u=(m-a)/(b-a);return u<.5?[0,u/.5]:[1,(u-.5)/.5]}return null}
-function tvOn(){return !!LAY.tvTurns&&!!TRACK_SHAPES[raceTrackKey()]}
-function drawTvTurn(v){let el=$("#tvTurn");const TS=trackShape(raceTrackKey());if(!tvOn()||!TS||!v.mapD){if(el)el.classList.remove("on");return}
-  const s0=raceStartAt(TS,v.D),lead=Math.max(...v.mapD),ph=v.raceOver?null:tvTurnPhase(TS,s0+lead);if(!ph){if(el)el.classList.remove("on");return}
-  if(!el){$("#view").insertAdjacentHTML("beforeend",`<div id="tvTurn" class="tv-turn"><canvas></canvas><div class="tv-cap"></div></div>`);el=$("#tvTurn")}
-  const cv=el.querySelector("canvas"),W=$("#view").clientWidth,H=$("#view").clientHeight;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}el.classList.add("on");
-  el.querySelector(".tv-cap").textContent="🎥 "+trackSideName(TS,s0+lead).replace(/^the /,"").replace(/^./,c=>c.toUpperCase());
-  const [k,u]=ph,scene=TV.scenes[k],img=TV_IMG[scene+"#"];tvLoad(scene).then(im=>{TV_IMG[scene+"#"]=im});const g=cv.getContext("2d");if(!img){g.fillStyle="#3d7a33";g.fillRect(0,0,W,H);return}
-  // the picture covers the screen (cut top and bottom if needed)
-  const sc=Math.max(W/1920,H/1080),oy=(H-1080*sc)/2;
-  const P=TV.paths[k],kind=TV.sheet[k],pl=.12+.78*u,me=myHorse(),now=performance.now(),hs=[];
-  v.hs.forEach((z,i)=>{const p=pl-(lead-v.mapD[i])*.75;if(p<0||p>1)return;const pt=tvPathAt(P,p),lat=v.lat?.[i]??.5,off=pt.hw*(.78-1.56*lat),x=pt.x+pt.nx*off,y=pt.y+pt.ny*off,
-    hh=TV.horseH[0][1]+(TV.horseH[1][1]-TV.horseH[0][1])*Math.max(0,(y-TV.horseH[0][0])/(TV.horseH[1][0]-TV.horseH[0][0]));hs.push({i,z,x,y,hh})});
-  // follow the pack (weighted to the nearest, biggest horses); keep the picture covering the screen
-  let mx=960;if(hs.length){let sw=0,sx=0;for(const h of hs){sw+=h.hh;sx+=h.x*h.hh}mx=sx/sw}const want=Math.max(W-1920*sc,Math.min(0,W/2-mx*sc));
-  if(v.tvK!==k||v.tvOx==null){v.tvK=k;v.tvOx=want}else v.tvOx+=(want-v.tvOx)*.08;const ox=v.tvOx;g.drawImage(img,ox,oy,1920*sc,1080*sc);
-  hs.sort((a,b)=>a.y-b.y);for(const h of hs){const z=h.z,lane=h.i+1,coat=cleanHorseCoat(z.horse_coat)||(Number(z.horse_design)?REAL_DESIGN_COATS[(Number(z.horse_design)-1)%12]:LANE_COATS[(lane-1)%LANE_COATS.length]),silks=z.silks||REAL_LANE_SILKS[(lane-1)%12],
-      [cl,nc]=REAL_CLOTHS[(lane-1)%REAL_CLOTHS.length],key=kind+"|"+JSON.stringify(coat||HORSE_COAT_DEFAULT)+"|"+JSON.stringify(silks)+"|"+cl,spr=TV_SPR.get(key);if(!spr||!spr.done){if(!spr)tvSprite(kind,coat,silks,cl).then(r=>{const e=TV_SPR.get(key);if(e)e.done=r});continue}
-    const r=spr.done,fr=Math.floor(now/(REAL_MS/9)+h.i*3)%9,size=h.hh*sc*(400/270),X=ox+h.x*sc,Y=oy+h.y*sc;g.drawImage(r.cv,fr*r.f,0,r.f,r.f,X-size/2,Y-size*(379/400),size,size);
-    if(size<70)continue;const bw=Math.max(14,size*.07),by=Y-size*(379/400)+size*.5;g.fillStyle=cl;g.strokeStyle=z.name===me?"#ffe14d":"rgba(0,0,0,.5)";g.lineWidth=z.name===me?3:1;g.beginPath();g.roundRect?g.roundRect(X-bw/2,by-bw*.9,bw,bw*.8,3):g.rect(X-bw/2,by-bw*.9,bw,bw*.8);g.fill();g.stroke();
-    g.fillStyle=nc;g.font=`bold ${Math.round(bw*.6)}px Arial,sans-serif`;g.textAlign="center";g.fillText(String(z.start_lane||lane),X,by-bw*.28)}}
+// ===== Bending track on the turns (optional, looks only: who wins never changes) =====
+// The same race screen keeps running: on a turn the ground and both rails bend away from the camera (cut into thin
+// slices, each lifted and tilted), and every horse rides up the bend where it is on screen. Lanes never change.
+const BEND_N=20;
+// where the camera (the leader) is in a turn: u 0..1 through it, or null on a straight
+function bendTurnAt(S,s){if(!S.turns){S.turns=[];let inT=false,a=0;for(let u=0;u<=S.lap+.01;u+=.02){const t=trackTurn(S,u)>.35;if(t&&!inT){inT=true;a=u}if(!t&&inT){inT=false;S.turns.push([a,u])}}}
+  const m=((s%S.lap)+S.lap)%S.lap;for(const [a,b] of S.turns)if(m>=a&&m<b)return (m-a)/(b-a);return null}
+function bendOff(B,x){const d=(x-B.c)/B.span;return -B.A*d*d}
+function bendSlope(B,x){return -2*B.A*(x-B.c)/(B.span*B.span)}
+function bendBuild(vw){const st=$("#raceStage");$("#bendStrips")?.remove();const H=st.offsetHeight||728,src=[...st.querySelectorAll(":scope > .layer")].filter(l=>parseFloat(l.style.top)>=150||l.classList.contains("rail-x"));
+  const sw=Math.ceil(vw/BEND_N),wrap=document.createElement("div");wrap.id="bendStrips";wrap.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none";
+  const bottom=Math.max(...src.map(l=>parseFloat(l.style.top)||0));
+  for(let k=0;k<BEND_N;k++){const sd=document.createElement("div");sd.className="bend-strip";sd.style.cssText=`position:absolute;left:${k*sw}px;top:0;width:${sw+2}px;height:${H+140}px;overflow:hidden;transform-origin:50% 0;will-change:transform`;
+    const inner=document.createElement("div");inner.style.cssText=`position:absolute;left:${-k*sw}px;top:0;width:${vw+4}px;height:${H+140}px`;
+    for(const l of src){const c=l.cloneNode(true);c.style.willChange="auto";if((parseFloat(l.style.top)||0)>=bottom-130)c.style.height=(parseFloat(l.style.height)||120)+140+"px";inner.appendChild(c)}sd.appendChild(inner);wrap.appendChild(sd)}
+  $("#world").before(wrap);src.forEach(l=>l.style.visibility="hidden");return {sw,src}}
+function bendClear(v){$("#bendStrips")?.remove();document.querySelectorAll("#raceStage > .layer").forEach(l=>l.style.visibility="");if(v.bend){v.bend=null;vLayout()}}
+function bendTrack(v,vw,x){const TS=LAY.bend?trackShape(raceTrackKey()):null;if(!TS||v.laneGap==null){if(v.bend||$("#bendStrips"))bendClear(v);return}
+  const lf=Math.max(0,Math.min(v.D,v.frame/FPS)),u=v.raceOver?null:bendTurnAt(TS,raceStartAt(TS,v.D)+lf),B=v.bend||(v.bend={A:0,u:0});
+  const want=u==null?0:Math.min(1,u*5,(1-u)*5)*Math.min(90,vw*.07);B.A+=(want-B.A)*.06;if(u!=null)B.u=u;
+  if(B.A<.4&&u==null){if($("#bendStrips"))bendClear(v);else v.bend=null;return}
+  if(!$("#bendStrips")||B.vw!==vw){B.vw=vw;B.sw=bendBuild(vw).sw}
+  B.c=vw*B.u;B.span=Math.max(B.c,vw-B.c,1);
+  document.querySelectorAll("#bendStrips .bend-strip").forEach((sd,k)=>{const xc=(k+.5)*B.sw;sd.style.transform=`translateY(${bendOff(B,xc).toFixed(1)}px) skewY(${(Math.atan(bendSlope(B,xc))*180/Math.PI).toFixed(2)}deg)`});
+  const lw=(v.spriteW||112)*(v.fz||1);v.hs.forEach((_,i)=>{const L=$("#L"+i),N=$("#N"+i);if(!L)return;const xs=x[i]+racePanX-lw*.45,dy=bendOff(B,xs),top=v.laneTop+i*v.laneGap+dy;
+    L.style.top=top+"px";L.style.setProperty("--lean",(Math.atan(bendSlope(B,xs))*180/Math.PI).toFixed(2)+"deg");if(N)N.style.top=(top+v.laneHH*.12)+"px"})}
 function viewHtml(R){let y=0;const look=TRACK_LOOKS[R?.track]||TRACK_LOOKS[S?.track]||TRACK_LOOKS.classic,wx=RACE_WEATHERS[R?.weather]||{},
     fil=(...f)=>{const v=f.filter(x=>x&&x!=="none").join(" ");return v?`;filter:${v}`:""},ls=LAYERS.map((hh,k)=>{let s="";const gr=RACE_GROUNDS[R?.ground||"firm"];if(look.top&&k<3){if(k===0)s=`<div class="layer" style="top:0;height:250px;background-image:url(${look.top});background-size:${TILE}px 250px${fil(wx.sky)}"></div>`}else if(gr&&k>=3&&k<6){if(k===3)s=`<div class="layer" style="top:${y}px;height:358px;background-image:url(${gr.img});background-size:${TILE}px 358px${fil(gr.calm,wx.ground)}"></div>`}else s=`<div class="layer" style="top:${y}px;height:${hh}px;background-image:url(assets/track/${k+1}.jpg)${fil(k<3?wx.sky:wx.ground)}"></div>`;y+=hh;return s}).join("");
   const host=S&&S.host;
@@ -709,7 +664,7 @@ function viewHtml(R){let y=0;const look=TRACK_LOOKS[R?.track]||TRACK_LOOKS[S?.tr
    <label class="host-look" title="Which jockey rides the realistic horses">Jockey <select onchange="setJockeyStyle(this.value)">${[["new","New jockey"],["classic","Classic jockey"]].map(([v,t])=>`<option value="${v}" ${jockeyStyle()===v?"selected":""}>${t}</option>`).join("")}</select></label>
    <label class="host-look" title="How the jockey rides the realistic horses">Jockey ride <select onchange="setJockeyMove(this.value)"><option value="bounce" ${jockeyMove()==="bounce"?"selected":""}>Bounces with the horse</option><option value="still" ${jockeyMove()==="still"?"selected":""}>Still (no shaking)</option></select></label>
    <label title="How big the jockey on the realistic horses is">Jockey size <input type="range" min="70" max="140" step="5" value="${jockeyPct()}" oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="setJockeySize(this.value)"> <b>${jockeyPct()}%</b></label>
-   <label title="On Bluegrass Downs the camera cuts to the turn: horses run away into the bend and come back out (looks only)"><input type="checkbox" ${LAY.tvTurns?"checked":""} onchange="LAY.tvTurns=this.checked;lsSet('frLay2',LAY);if(V)vRender()"> 🎥 TV camera on the turns</label>
+   <label title="On a turn the track and rails bend away and the horses run round the bend (looks only; tracks with a shape)"><input type="checkbox" ${LAY.bend?"checked":""} onchange="LAY.bend=this.checked;lsSet('frLay2',LAY);if(V)vRender()"> ↪ Bend the track on turns</label>
    <label>Rails <select onchange="setRail(this.value)">${RAILS.map(([v,t])=>`<option value="${v}" ${railStyle()===v?"selected":""}>${t}</option>`).join("")}</select></label>
    <label>Scenery <select id="sceneryCtl" onchange="setScenery(this.value)">${[["auto","Auto"],["full","Full"],["less","Less"],["none","None"]].map(([v,l])=>`<option value="${v}" ${(LAY.scenery||"auto")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
    <label><input type="checkbox" ${UI.showFurlongBadge?"checked":""} onchange="setFurlongBadge(this.checked)"> My current furlong · training / rank</label><label>Badge size <input type="range" min="20" max="56" step="2" value="${UI.furlongBadgeSize||32}" oninput="setFurlongBadgeSize(this.value)"> <span id="furlongBadgeSizeValue">${UI.furlongBadgeSize||32}px</span></label>
@@ -1372,8 +1327,8 @@ function applyRunnerSprites(v){document.body.classList.toggle("real-horses",real
 function vLayout(){if(!V)return;const requested=LAY.size/100;let hh,gap,top;
   {/* field runs along the upper rail: the first horse's hooves sit just below the fence (stage y 258), the rest stack down to y 650;
      horse size and spacing can be adjusted, saved per browser */const feet0=258,span=650-feet0,n=Math.max(1,V.n);hh=Math.min(HORSE_MAX_H,n>1?span/((n-1)*LANE_STEP):HORSE_MAX_H)*requested;const fit=n>1?Math.max(3,span/(n-1)):0;gap=n>1?(LAY.gap==null?Math.min(fit,hh*LANE_STEP):Math.min(fit,Number(LAY.gap))):0;top=feet0-hh*.92+hh*.37}
-  const w=hh*1.6;V.spriteW=w;
-  V.hs.forEach((hz,i)=>{const L=$("#L"+i),im=L.firstChild;L.style.top=(top+i*gap)+"px";L.style.setProperty("--power-left",`${-w-4}px`);L.style.setProperty("--power-top",`${-hh*.37-6}px`);L.style.setProperty("--power-width",`${w+8}px`);L.style.setProperty("--power-height",`${hh+12}px`);im.style.width=w+"px";im.style.height=hh+"px";im.style.top=(-hh*.37)+"px";
+  const w=hh*1.6;V.spriteW=w;V.laneTop=top;V.laneGap=gap;V.laneHH=hh;
+  V.hs.forEach((hz,i)=>{const L=$("#L"+i),im=L.firstChild;L.style.top=(top+i*gap)+"px";L.style.removeProperty("--lean");L.style.setProperty("--power-left",`${-w-4}px`);L.style.setProperty("--power-top",`${-hh*.37-6}px`);L.style.setProperty("--power-width",`${w+8}px`);L.style.setProperty("--power-height",`${hh+12}px`);im.style.width=w+"px";im.style.height=hh+"px";im.style.top=(-hh*.37)+"px";
     const N=$("#N"+i),lh=Math.max(10,Math.min(17,gap+1));N._w=0;N.style.top=(top+i*gap+hh*.12)+"px";N.style.lineHeight=lh+"px";N.style.fontSize=(lh-4)+"px";N.style.display=LAY.names?"":"none"});placeFurlongBadge();vRender()}
 const pinch={d0:0,size0:0,raf:0};
 function touchDist(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}
@@ -1471,7 +1426,7 @@ function vRender(){const v=V,D=v.D,viewW=$("#view").clientWidth,vw=viewW/(v.stag
   const ord=v.hs.map((_,i)=>i).sort((a,b)=>v.raceOver?v.hs[a].position-v.hs[b].position:v.fin[a]!==null||v.fin[b]!==null?(v.fin[a]===null?1:v.fin[b]===null?-1:v.fin[a]-v.fin[b]):v.pos[b]-v.pos[a]),k=ord.join(",")+v.raceOver;
   const lp=Math.max(...v.pos),t0=v.hs[ord[0]].total,gap=i=>v.raceOver?Math.max(0,(v.hs[i].total-t0)/4):Math.max(0,(lp-v.pos[i])/200),gt=ord.map((i,r)=>r===0?"":"+ "+lenTxt(gap(i))),k2=k+"|"+gt.join("|");
   if(k2!==v.rk){v.rk=k2;$("#rkb").innerHTML=`<div class="rkb-head"><span>Live order · drag to move</span><button onclick="event.stopPropagation();toggleLiveBoard()">Hide</button></div>`+ord.map((i,r)=>{const z=v.hs[i];return `<div style="background:${z.color}88"><b>${["1st","2nd","3rd"][r]||(r+1)+"th"}</b> &nbsp;#${z.start_lane||i+1} ${silksBadge(z.silks,true)} - ${esc(z.name)} <small>(${z.ai?"AI":esc(z.owner)}) ${esc(z.jockey)}</small>${r===0?"":` <span class="gp">${gt[r]}</span>`}</div>`}).join("");layoutLiveBoard()}
-  vPanels();if(UI.map)drawRaceTrackMap();if(tvOn()){updateRaceLanes(v);drawTvTurn(v)}else $("#tvTurn")?.classList.remove("on");const now=performance.now();if(!v.pwAt||now-v.pwAt>250){v.pwAt=now;updatePowerControls()}}
+  vPanels();if(UI.map)drawRaceTrackMap();bendTrack(v,vw,x);const now=performance.now();if(!v.pwAt||now-v.pwAt>250){v.pwAt=now;updatePowerControls()}}
 function vPanels(){const v=V;if(!UI.rk||!v)return;const D=v.D,fin=v.raceOver,f=fin?D:Math.min(D,Math.floor(v.frame/FPS)),key=(fin?"F":f)+"|"+UI.z;if(v.rkKey===key)return;v.rkKey=key;
   const pts=z=>z.ranks.slice(0,f).reduce((a,b)=>a+b,0),zero=z=>z.ranks.slice(0,f).filter(r=>r===0).length,rows=v.hs.map((z,i)=>i).sort((a,b)=>pts(v.hs[a])-pts(v.hs[b])||v.hs[a].ranks[Math.max(0,f-1)]-v.hs[b].ranks[Math.max(0,f-1)]||a-b);
   const hideRanks=`<button onclick="event.stopPropagation();vToggle('rk')" aria-label="Hide ranks">Hide</button>`;
