@@ -1565,10 +1565,11 @@ def api(path, d):
         if distance_changed:
             for p in room["players"]:
                 p["plan"] = None
-            if not room.get("power_counts_custom", False):
-                room["power_count_settings"] = power_counts(D)
-                for p in room["players"]:
-                    p["powers"] = room_power_counts(room)
+            # a new distance always brings that distance's standard counts back, even after the host had typed their own
+            room["power_count_settings"] = power_counts(D)
+            room["power_counts_custom"] = False
+            for p in room["players"]:
+                p["powers"] = room_power_counts(room)
             if room.get("horse_mode") == "random": assign_random_roster(room)
             elif room.get("horse_mode") == "choose":
                 for p in room["players"]: p["horse"] = None
