@@ -202,7 +202,7 @@ def bend_simulate(room, upto=None, probe=None):
     if room.get("super_mode") and events:
         by_name = {h["name"]: h for h in horses}
         for e in events:
-            if e.get("power") not in ("whip", "spur") or e.get("hold") is not None:
+            if e.get("power") not in ("whip", "spur", "push"):
                 continue
             for fs in range(max(0, int(e["start_frame"])), min(total, int(math.ceil(e["end_frame"])))):
                 for i, h in enumerate(horses):
@@ -333,7 +333,7 @@ def event_rank(event, base, count):
 
 
 def super_cost(events, by_name, name_i, f, start, end, count):
-    """Super mode: when another horse's Whip or Spur lifts it past this horse (this horse's rank is between the other
+    """Super mode: when another horse's Whip, Spur or Push lifts it past this horse (this horse's rank is between the other
     horse's new rank and its old one), this horse drops one rank for as long as the power lasts. Returns rank-frames."""
     hi = by_name.get(name_i)
     if hi is None:
@@ -341,7 +341,7 @@ def super_cost(events, by_name, name_i, f, start, end, count):
     base_i = hi.get("base_ranks", hi["ranks"])[f]
     total = 0.0
     for e in events:
-        if e.get("power") not in ("whip", "spur") or e["horse"] == name_i or e.get("hold") is not None:
+        if e.get("power") not in ("whip", "spur", "push") or e["horse"] == name_i:
             continue
         k = by_name.get(e["horse"])
         if k is None:
@@ -1536,7 +1536,7 @@ def api(path, d):
             want_super = bool(d["super_mode"])
             if want_super != bool(room.get("super_mode")):
                 room["super_mode"] = want_super
-                add_room_message(room, "Room", ("⚡ Super mode is ON: when a Spur or Whip lifts a horse past others, each horse it passes drops one rank for that time."
+                add_room_message(room, "Room", ("⚡ Super mode is ON: when a Spur, Whip or Push lifts a horse past others, each horse it passes drops one rank for that time."
                                                  if want_super else "⚡ Super mode is OFF."), "system")
         if "power_anim" in d:
             room["power_anim"] = bool(d["power_anim"])
