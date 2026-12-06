@@ -581,7 +581,7 @@ function raceStartAt(S,D){return S.sF-D}
 function trackSideName(S,s){const p=trackAt(S,s);if(Math.abs(p.tx)>.9)return p.y>0?"the home stretch":"the back stretch";return p.x>0?"the clubhouse turn":"the far turn"}
 // draw the map: horses = [{d furlongs run, lat 0 rail .. 1 outside, color, num, mine}]
 function drawTrackMap(cv,key,D,horses,opt={}){const S=trackShape(key);if(!S||!cv)return;const g=cv.getContext("2d"),W=cv.width,H=cv.height;g.clearRect(0,0,W,H);
-  const pad=opt.pad??34,sc=Math.min((W-2*pad)/(2*S.w),(H-2*pad)/(2*S.h)),cx=W/2,cy=H/2,P=(x,y)=>[cx+x*sc,cy+y*sc],tw=Math.max(16,Math.min(40,sc*.34)),dirt=/dirt|sand|wet/.test(opt.ground||"");
+  const pad=opt.pad??(D&&opt.furlongs!==false?56:34),sc=Math.min((W-2*pad)/(2*S.w),(H-2*pad)/(2*S.h)),cx=W/2,cy=H/2,P=(x,y)=>[cx+x*sc,cy+y*sc],tw=Math.max(16,Math.min(40,sc*.34)),dirt=/dirt|sand|wet/.test(opt.ground||"");
   // grass all round, then the course
   g.fillStyle=opt.bg||"#3d7a33";g.fillRect(0,0,W,H);
   const path=off=>{g.beginPath();S.pts.forEach(([x,y],i)=>{const p=trackAt(S,S.cum[i]),nx=p.ty,ny=-p.tx,[X,Y]=P(x,y);const q=[X+nx*off,Y+ny*off];i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.closePath()};
@@ -595,6 +595,12 @@ function drawTrackMap(cv,key,D,horses,opt={}){const S=trackShape(key);if(!S||!cv
   g.lineWidth=2.2;g.strokeStyle="#fff";path(off(-tw/2));g.stroke();path(off(tw/2));g.stroke();
   // infield
   g.fillStyle="#2f6a2a";path(off(-tw/2-1));g.fill();
+  // furlong borders: orange where the course turns, a tick across the track at every furlong border, each furlong numbered
+  if(D&&opt.furlongs!==false){const s0=raceStartAt(S,D),seg=.02;g.lineCap="butt";g.strokeStyle="rgba(255,130,30,.55)";g.lineWidth=tw;
+    for(let s=s0;s<S.sF-1e-6;s+=seg){if(trackTurn(S,s+seg/2)<.35)continue;const a=trackAt(S,s),b=trackAt(S,Math.min(S.sF,s+seg+.004)),[x1,y1]=P(a.x,a.y),[x2,y2]=P(b.x,b.y);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+    const fs=Math.max(10,Math.min(14,tw*.4));g.font=`bold ${fs}px system-ui,sans-serif`;g.textAlign="center";
+    for(let i=0;i<=D;i++){const p=trackAt(S,s0+i),[x,y]=P(p.x,p.y),a=off(-tw/2-4),b=off(tw/2+4);g.strokeStyle="#111";g.lineWidth=4;g.beginPath();g.moveTo(x+p.ty*a,y-p.tx*a);g.lineTo(x+p.ty*b,y-p.tx*b);g.stroke();g.strokeStyle="#fff";g.lineWidth=1.4;g.stroke();
+      if(i<D){const m=trackAt(S,s0+i+.5),[mx,my]=P(m.x,m.y),o=off(Math.floor(i/S.lap)%2?-tw/2-fs*.9:tw/2+fs+2),X=mx+m.ty*o,Y=my-m.tx*o+fs*.35;g.lineWidth=3;g.strokeStyle="rgba(0,0,0,.65)";g.strokeText(String(i+1),X,Y);g.fillStyle=trackTurn(S,s0+i+.5)>.35?"#ffb066":"#fff";g.fillText(String(i+1),X,Y)}}}
   // the race's way round: dashes from the start to the finish
   if(D){const s0=raceStartAt(S,D),seg=.02;g.strokeStyle="rgba(255,240,120,.8)";g.lineWidth=1.6;g.setLineDash([5,5]);g.beginPath();for(let s=s0,i=0;s<=S.sF+1e-6;s+=seg,i++){const p=trackAt(S,s),[x,y]=P(p.x,p.y);const o=off(tw*.18),X=x+p.ty*o,Y=y-p.tx*o;i?g.lineTo(X,Y):g.moveTo(X,Y)}g.stroke();g.setLineDash([]);
     const flag=(s,txt,col)=>{const p=trackAt(S,s),[x,y]=P(p.x,p.y),o=off(tw/2+3),X=x+p.ty*o,Y=y-p.tx*o;g.strokeStyle="#222";g.lineWidth=2;g.beginPath();g.moveTo(X,Y);g.lineTo(X+p.ty*off(16),Y-p.tx*off(16));g.stroke();
@@ -606,7 +612,7 @@ function drawTrackMap(cv,key,D,horses,opt={}){const S=trackShape(key);if(!S||!cv
     g.fillStyle=lum(z.color)>150?"#111":"#fff";g.font=`bold ${Math.round(r*1.1)}px system-ui,sans-serif`;g.textAlign="center";g.fillText(String(z.num),X,Y+r*.4)}}
 function lum(c){const m=/^#?([0-9a-f]{6})/i.exec(c||"");if(!m)return 128;const v=parseInt(m[1],16);return .299*(v>>16)+.587*((v>>8)&255)+.114*(v&255)}
 function trackMapInfo(key,D){const S=trackShape(key);if(!S)return "";const laps=D/S.lap,lt=laps===1?"one full lap":laps<1?`${Math.round(laps*100)}% of a lap`:`${(Math.round(laps*10)/10).toString().replace(/\.0$/,"")} laps`;
-  return `${esc(S.T.about)} A ${D}-furlong race is ${lt}: it starts on ${trackSideName(S,raceStartAt(S,D))}. Horses next to the inside rail run the shortest way round the turns.`}
+  return `${esc(S.T.about)} A ${D}-furlong race is ${lt}: it starts on ${trackSideName(S,raceStartAt(S,D))}. Horses next to the inside rail run the shortest way round the turns. Each tick across the track is the border between two furlongs; the numbers are the furlongs, and the orange parts are the turns.`}
 // the setup page: a map of the chosen track with the race's start and finish
 function trackMapMarkup(){const key=S?.track;if(!key||key==="random")return "";if(!TRACK_SHAPES[key])return `<p class="mut trackmap-none">🗺️ The whole-track map is ready for Bluegrass Downs so far; more tracks are coming.</p>`;
   return `<div class="trackmap-box"><canvas class="trackmap" data-track="${key}" width="640" height="300"></canvas><p class="mut">${trackMapInfo(key,S.distance)}</p></div>`}
