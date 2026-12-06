@@ -155,14 +155,19 @@ def bend_distances(track):
     return out
 
 
-BEND_LANE_GAP = 200.0      # one horse length in race units: a horse needs this much clear room in the lane it moves to
+BEND_LANE_GAP = 200.0      # one horse length in race units: the room a horse needs in a lane (and the closest it may follow another)
+BEND_LANE_BEHIND = 300.0   # room needed behind a horse that wants to move into a lane (a faster horse may be closing)
+BEND_LANE_ZONE = 300.0     # a slower horse this close ahead (1.5 lengths) makes a horse look for another lane
 BEND_LANE_MOVE = 20        # frames a one-lane move takes (about 0.4 furlong): the horse drifts across smoothly
 
 
 def bend_simulate(room, upto=None):
-    """Lane Change mode: run the race frame by frame with moving lanes. A horse moves one lane toward the rail when no horse is
-    within one length (ahead or behind) in the lane it wants; the front horse chooses first. Returns (positions, extra by furlong,
-    lane values). The client runs the same steps, so screen and server agree."""
+    """Lane Change mode: run the race frame by frame with moving lanes.
+    - A horse moves one lane toward the rail when no horse is within one length behind it, or 1.5 lengths ahead, in that lane.
+    - A faster horse stuck behind a slower one in its lane moves one lane outward when that lane is free; otherwise it follows:
+      it may not come closer than one length to the horse in front, and the ground it loses counts as rank points.
+    - The front horse chooses first. The client runs the same steps, so screen and server agree.
+    Returns (positions, extra rank points by furlong, lane values)."""
     result = room["result"]
     bend, horses, D = result["bend"], result["horses"], result["distance"]
     count, total = len(horses), result["distance"] * RACE_FPS
@@ -182,8 +187,9 @@ def bend_simulate(room, upto=None):
                 if ov:
                     pe[i].setdefault(fs, []).append((e["shift"], ov))
     base_ranks = [h.get("base_ranks", h["ranks"]) for h in horses]
+    lane_no = [int(h.get("start_lane", i + 1)) for i, h in enumerate(horses)]
     pos = [0.0] * count
-    rest = [int(h.get("start_lane", i + 1)) for i, h in enumerate(horses)]   # lane the horse rests in (or is leaving)
+    rest = lane_no[:]                      # lane the horse rests in (or is leaving)
     tgt = rest[:]
     prog = [0] * count
     lane = [float(x) for x in rest]
@@ -191,6 +197,7 @@ def bend_simulate(room, upto=None):
     for fr in range(stop):
         f = fr // RACE_FPS
         turn = bend_on_turn(bend, D, fr)
+        istep, ex = [0.0] * count, [0.0] * count
         for i in range(count):
             base = base_ranks[i][min(f, D - 1)]
             step = RACE_BASE - base
@@ -198,22 +205,43 @@ def bend_simulate(room, upto=None):
                 shifted = max(0, min(count - 1, base + shift))
                 step += (base - shifted) * ov
             if turn and not any(a <= fr < b for a, b in spurs[i]):
-                ex = bend_extra(count, base, lane[i], beyond, strength)
-                step -= ex
-                extra[i][f] += ex
-            pos[i] += step
+                ex[i] = bend_extra(count, base, lane[i], beyond, strength)
+                step -= ex[i]
+            istep[i] = step
+        cand = [pos[i] + istep[i] for i in range(count)]
+        # following: nobody may come closer than one length to the horse in front of it in the same lane
+        lk = [int(math.floor(lane[i] + 0.5)) for i in range(count)]
+        front = {}
+        for i in sorted(range(count), key=lambda k: (-cand[k], lane_no[k])):
+            lim = front.get(lk[i])
+            if lim is not None and cand[i] > lim - BEND_LANE_GAP:
+                ex[i] += cand[i] - (lim - BEND_LANE_GAP)
+                cand[i] = lim - BEND_LANE_GAP
+            front[lk[i]] = cand[i]
+        pos = cand
+        for i in range(count):
+            extra[i][f] += ex[i]
+        # lane decisions, front horse first
         occ = {}
         for j in range(count):
             occ.setdefault(tgt[j], []).append(j)
             if rest[j] != tgt[j]:
                 occ.setdefault(rest[j], []).append(j)
-        for i in sorted(range(count), key=lambda k: (-pos[k], horses[k].get("start_lane", k + 1))):
-            if rest[i] == tgt[i] and tgt[i] > 1:
-                cand = tgt[i] - 1
-                if not any(j != i and abs(pos[j] - pos[i]) < BEND_LANE_GAP for j in occ.get(cand, ())):
-                    tgt[i] = cand
-                    prog[i] = 0
-                    occ.setdefault(cand, []).append(i)
+        def room_in(lane_wanted, i):
+            return not any(j != i and -BEND_LANE_BEHIND < pos[j] - pos[i] < BEND_LANE_ZONE for j in occ.get(lane_wanted, ()))
+        for i in sorted(range(count), key=lambda k: (-pos[k], lane_no[k])):
+            if rest[i] != tgt[i]:
+                continue
+            moved = None
+            if tgt[i] > 1 and room_in(tgt[i] - 1, i):
+                moved = tgt[i] - 1
+            elif tgt[i] < count and any(j != i and 0 < pos[j] - pos[i] < BEND_LANE_ZONE and istep[i] > istep[j] for j in occ.get(tgt[i], ())) \
+                    and room_in(tgt[i] + 1, i):
+                moved = tgt[i] + 1
+            if moved is not None:
+                tgt[i] = moved
+                prog[i] = 0
+                occ.setdefault(moved, []).append(i)
         for i in range(count):
             if rest[i] != tgt[i]:
                 prog[i] += 1
@@ -221,7 +249,7 @@ def bend_simulate(room, upto=None):
                     rest[i], prog[i] = tgt[i], 0
                     lane[i] = float(rest[i])
                 else:
-                    lane[i] = rest[i] - prog[i] / BEND_LANE_MOVE
+                    lane[i] = rest[i] + (tgt[i] - rest[i]) * prog[i] / BEND_LANE_MOVE
     return pos, extra, lane
 
 
@@ -1392,7 +1420,7 @@ def api(path, d):
             want_moves = bool(d["bend_moves"])
             if want_moves != bool(room.get("bend_moves")):
                 room["bend_moves"] = want_moves
-                add_room_message(room, "Room", ("↪ Lane changes are ON: a horse moves one lane toward the rail when no horse is within one length in that lane. The front horse chooses first. The lane cost follows the horse's current lane."
+                add_room_message(room, "Room", ("↪ Lane changes are ON: a horse moves one lane toward the rail when there is room; a faster horse stuck behind a slower one goes round it on the outside when a lane is free, otherwise it follows. The front horse chooses first. The lane cost follows the horse's current lane."
                                                  if want_moves else "↪ Lane changes are OFF: every horse keeps its start lane."), "system")
         if "bend_beyond" in d:
             want_beyond = bool(d["bend_beyond"])
