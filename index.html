@@ -487,7 +487,7 @@ function bendModeNote(){const key=S?.track,D=S?.distance||8,T=TRACK_SHAPES[key]?
   if(key==="random")return `<p class="mut">↪ With a random track, the bend rules apply only if the track drawn has a known shape (Bluegrass Downs so far).</p>`;
   if(!T||!(S.bend_tracks||[]).includes(key))return `<p class="mut">↪ This track has no shape yet, so Track bend mode changes nothing here (Bluegrass Downs so far).</p>`;
   const s0=raceStartAt(T,D),sh=[];for(let f=0;f<D;f++){let c=0;for(let k=0;k<50;k++)if(onTurn(T,s0+f+(k+.5)/50))c++;sh.push(Math.round(c*2))}
-  return `<p class="mut">↪ Share of each furlong that is a turn: ${sh.map((v,i)=>`<b>${i+1}</b> ${v}%`).join(" · ")}. A horse in lane L loses (L − 1) × ${S.bend_strength??1} rank points × that share, on every furlong. Lane 1 (next to the inside rail) loses nothing.</p>`}
+  return `<p class="mut">↪ Share of each furlong that is a turn: ${sh.map((v,i)=>`<b>${i+1}</b> ${v}%`).join(" · ")}. A horse in lane L loses (L − 1) × ${S.bend_strength??1} rank points × that share, on every furlong. Lane 1 (next to the inside rail) loses nothing. While a Spur is active on a horse, it pays no lane cost.</p>`}
 function setRaceWeather(){act("/api/settings",{distance:S.distance,ai:+($("#ai")?.value??S.ai),weather:$("#raceWeather").value})}
 let RAIN_TILES=null;
 function rainTiles(){if(RAIN_TILES)return RAIN_TILES;const mk=(size,n,len,alpha,wid)=>{const c=document.createElement("canvas");c.width=c.height=size;const g=c.getContext("2d");g.lineCap="round";
@@ -1411,7 +1411,7 @@ function powerEventOverlap(event,frameStart){const start=Math.max(frameStart,eve
 function bendOnTurn(b,D,fr){const s=(((b.finish-D+(fr+.5)/FPS)%b.lap)+b.lap)%b.lap;return b.turns.some(([a,e])=>s>=a&&s<e)}
 function powerStep(hz,f,frameStart){const baseRanks=hz.base_ranks||hz.ranks,base=baseRanks[Math.min(f,baseRanks.length-1)]||0;let step=BASE-base;
   // Track bend mode: on a turn a horse runs (start lane - 1) places worse, never past last place
-  if(V.bendRule&&bendOnTurn(V.bendRule,V.D,frameStart)){const lc=Math.max(0,(hz.start_lane||1)-1)*(V.bendRule.strength??1);step-=V.bendRule.beyond?lc:Math.max(0,Math.min(V.n-1,base+lc)-base)}
+  if(V.bendRule&&bendOnTurn(V.bendRule,V.D,frameStart)&&!(V.powerEvents||[]).some(e=>e.horse===hz.name&&e.power==="spur"&&e.start_frame<=frameStart&&frameStart<e.end_frame)){const lc=Math.max(0,(hz.start_lane||1)-1)*(V.bendRule.strength??1);step-=V.bendRule.beyond?lc:Math.max(0,Math.min(V.n-1,base+lc)-base)}
   for(const event of V.powerEvents||[]){if(event.horse!==hz.name||event.power==="shield")continue;const overlap=powerEventOverlap(event,frameStart);if(!overlap)continue;const shifted=Math.max(0,Math.min(V.n-1,base+event.shift));step+=(base-shifted)*overlap}return step}
 function vStep(){const v=V,D=v.D;v.frame++;
   if(!v.raceOver){const f=Math.floor((v.frame-1)/FPS),frameStart=v.frame-1;if(f<D)v.hs.forEach((hz,i)=>{v.pos[i]+=powerStep(hz,f,frameStart)});

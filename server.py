@@ -166,6 +166,11 @@ def bend_on_turn(bend, distance, frame_start):
     return any(a <= s < e for a, e in bend["turns"])
 
 
+def spur_active(events, name, frame):
+    """True while a Spur is running on this horse: Track bend mode charges no lane cost during those frames."""
+    return any(e["horse"] == name and e.get("power") == "spur" and e["start_frame"] <= frame < e["end_frame"] for e in events)
+
+
 def bend_extra(count, base, lane, beyond=False, strength=1.0):
     """How many rank places worse a horse in this lane runs on a full turn. Normally never past last place; with `beyond`
     (host option) the lane cost is added on top of the rank with no limit."""
@@ -577,7 +582,7 @@ def apply_power_events(room):
             start, end = f * RACE_FPS, (f + 1) * RACE_FPS
             value = float(base[f])
             if bend:
-                turn_frames = sum(1 for fr in range(start, end) if bend_on_turn(bend, distance, fr))
+                turn_frames = sum(1 for fr in range(start, end) if bend_on_turn(bend, distance, fr) and not spur_active(events, horse["name"], fr))
                 extra = bend_extra(count, base[f], horse.get("start_lane", 1), bend.get("beyond"), bend.get("strength", 1.0)) * turn_frames / RACE_FPS
                 value += extra
                 cost += extra
@@ -663,7 +668,7 @@ def current_race_positions(room, frame):
             base_ranks = horse.get("base_ranks", horse["ranks"])
             base = base_ranks[min(furlong, distance - 1)]
             positions[horse["name"]] += (RACE_BASE - base) * fraction
-            if result.get("bend") and bend_on_turn(result["bend"], distance, frame_start):
+            if result.get("bend") and bend_on_turn(result["bend"], distance, frame_start) and not spur_active(events, horse["name"], frame_start):
                 positions[horse["name"]] -= bend_extra(count, base, horse.get("start_lane", 1), result["bend"].get("beyond"), result["bend"].get("strength", 1.0)) * fraction
             for event in events:
                 if event["horse"] != horse["name"] or event.get("power") == "shield":
@@ -1320,7 +1325,7 @@ def api(path, d):
             want_bend = bool(d["bend_mode"])
             if want_bend != bool(room.get("bend_mode")):
                 room["bend_mode"] = want_bend
-                add_room_message(room, "Room", ("↪ Track bend mode is ON: on the turns every horse's rank gets worse by its start lane minus 1 (lane 1 = rail), in proportion to how much of the furlong is a turn. Only tracks with a known shape take part (Bluegrass Downs so far)."
+                add_room_message(room, "Room", ("↪ Track bend mode is ON: on the turns every horse's rank gets worse by its start lane minus 1 (lane 1 = rail), in proportion to how much of the furlong is a turn. While a Spur is active the lane cost is off. Only tracks with a known shape take part (Bluegrass Downs so far)."
                                                  if want_bend else "↪ Track bend mode is OFF: the race uses the normal rules."), "system")
         room["distance"], room["ai"] = D, ai
         if bend_note:
