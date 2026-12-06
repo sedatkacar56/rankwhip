@@ -1053,7 +1053,7 @@ def room_state(room, token):
               hide_ai_training=bool(room.get("hide_ai_training", True)),
               your_horse_id=me["horse"].get("roster_id") if me and me.get("horse") else None,
               your_jockey_choice=me.get("jockey_choice") if me else None,
-              your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, lane_auto=bool(room.get("lane_auto", {}).get(me["name"], False)) if me else False, your_powers={**room_power_counts(room), **(me.get("powers", {}) if me else {})},
+              your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, lane_auto=bool(room.get("lane_auto_all", False)), your_powers={**room_power_counts(room), **(me.get("powers", {}) if me else {})},
               power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), power_counts_custom=bool(room.get("power_counts_custom", False)), host_power_counts=(room.get("host_power_counts") if me and me["token"] == room["host"] else None), max_ai=max_ai,
               ai_use_powers=bool(room.get("ai_use_powers", False)),
               shield_enabled=bool(room.get("shield_enabled", False)), shield_duration=room.get("shield_duration", 1),
@@ -1587,6 +1587,12 @@ def api(path, d):
                 if not math.isfinite(val) or not lo <= val <= hi or abs(val * 4 - round(val * 4)) > 1e-8:
                     raise Err(name + " must be from " + str(lo) + " to " + str(hi) + " in steps of 0.25.")
                 room[key] = val
+        if "lane_auto_all" in d:
+            want_auto = bool(d["lane_auto_all"])
+            if want_auto != bool(room.get("lane_auto_all", False)):
+                room["lane_auto_all"] = want_auto
+                add_room_message(room, "Room", ("🧭 Automatic lane changes are ON for every player's horse (they can still press In / Out)."
+                                                 if want_auto else "🧭 Automatic lane changes are OFF: players steer their own horse with In / Out."), "system")
         if "bend_moves" in d:
             want_moves = bool(d["bend_moves"])
             if want_moves != bool(room.get("bend_moves")):
@@ -1800,7 +1806,7 @@ def api(path, d):
             room["result"]["bend"]["moves"] = bool(room.get("bend_moves"))
             room["result"]["bend"]["steer"] = [h["name"] for h in room["result"]["horses"] if room["result"]["bend"]["moves"] and not h["ai"]]
             room["result"]["bend"]["manual"] = [h["name"] for h in room["result"]["horses"]
-                                                if room["result"]["bend"]["moves"] and not h["ai"] and not room.get("lane_auto", {}).get(h["owner"], False)]
+                                                if room["result"]["bend"]["moves"] and not h["ai"] and not room.get("lane_auto_all", False)]
             if room.get("bend_demo"):
                 # demo: every horse runs the same base speed (rank 0) in every furlong, so only the bends and lanes change the order
                 for horse in room["result"]["horses"]:
@@ -1943,9 +1949,11 @@ def api(path, d):
         apply_power_events(room)
         return room_state(room, me["token"])
     if path == "/api/lane_auto":
+        if not host:
+            raise Err("Only the host chooses automatic lane changes for the room.")
         if room["phase"] != "lobby":
             raise Err("Choose Auto or manual lane changes before the race starts.")
-        room.setdefault("lane_auto", {})[me["name"]] = bool(d.get("auto", True))
+        room["lane_auto_all"] = bool(d.get("auto", True))
         return room_state(room, me["token"])
     if path == "/api/lane":
         if room["phase"] != "done" or not room.get("rc") or not room["result"].get("bend", {}).get("moves"):
