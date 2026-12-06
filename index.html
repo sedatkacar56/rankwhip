@@ -1431,9 +1431,9 @@ function moveStep(v,f,frameStart){const N=v.hs.length,M=LANE_MOVE,no=i=>v.hs[i].
   for(const i of v.hs.map((_,k)=>k).sort((a,b)=>(cand[b]-cand[a])||(no(a)-no(b)))){const lim=front[lk[i]];if(lim!==undefined&&cand[i]>lim-LANE_GAP)cand[i]=lim-LANE_GAP;front[lk[i]]=cand[i]}
   for(let i=0;i<N;i++)v.pos[i]=cand[i];
   const occ=laneOcc(v);
-  for(const i of v.hs.map((_,k)=>k).sort((a,b)=>(v.pos[b]-v.pos[a])||(no(a)-no(b)))){if(v.isManual[i]||v.lane20[i]!==v.tgt20[i])continue;const cur=Math.floor(v.lane20[i]/M);let moved=null;
-    if(cur>1&&laneRoomIn(v,occ,cur-1,i,istep))moved=cur-1;
-    else if(cur<N&&(occ[cur]||[]).some(j=>j!==i&&v.pos[j]-v.pos[i]>0&&v.pos[j]-v.pos[i]<LANE_ZONE&&istep[i]>istep[j])&&laneRoomIn(v,occ,cur+1,i,istep))moved=cur+1;
+  for(const i of v.hs.map((_,k)=>k).sort((a,b)=>(v.pos[b]-v.pos[a])||(no(a)-no(b)))){if(v.isManual[i]||v.lane20[i]!==v.tgt20[i])continue;const cur=Math.floor(v.lane20[i]/M),stretch=frameStart>=(v.D-2)*FPS;let moved=null;
+    if(cur>1&&!stretch&&laneRoomIn(v,occ,cur-1,i,istep))moved=cur-1;
+    else if(cur<N&&(occ[cur]||[]).some(j=>j!==i&&v.pos[j]-v.pos[i]>0&&v.pos[j]-v.pos[i]<LANE_ZONE&&(stretch||istep[i]>istep[j]))&&laneRoomIn(v,occ,cur+1,i,istep))moved=cur+1;
     if(moved!==null){v.tgt20[i]=moved*M;(occ[moved]=occ[moved]||[]).push(i)}}
   for(let i=0;i<N;i++){if(v.lane20[i]!==v.tgt20[i])v.lane20[i]+=v.tgt20[i]>v.lane20[i]?1:-1;v.laneVal[i]=v.lane20[i]/M}}
 function powerStep(hz,f,frameStart,li){const baseRanks=hz.base_ranks||hz.ranks,base=baseRanks[Math.min(f,baseRanks.length-1)]||0;let step=BASE-base;
@@ -1494,7 +1494,10 @@ function updatePowerControls(){if(!V||!$("#powerbar"))return;const counts=S?.you
   const active=events.filter(e=>e.start_frame<=frame&&frame<e.end_frame),ownActive=active.some(e=>e.horse===own&&e.power!=="shield"),ownShield=active.some(e=>e.horse===own&&e.power==="shield");
   for(const [kind,id] of [["whip","pwWhip"],["spur","pwSpur"],["block","pwBlock"],["shield","pwShield"]]){const b=$("#"+id),c=$("#"+id+"Count"),enoughDistance=frame<(Number(S?.distance)||V.D)*FPS;if(c)c.textContent=counts[kind]??0;if(b){b.classList.toggle("power-pending",powerPendingKind===kind);b.setAttribute("aria-busy",powerPendingKind===kind?"true":"false");b.disabled=!!powerPendingKind||!playing||!enoughDistance||!(counts[kind]>0)||(kind==="shield"?ownShield:(kind!=="block"&&ownActive))}}
   const positions=V.hs.map((h,i)=>({name:h.name,pos:V.pos[i]})),ownPos=positions.find(h=>h.name===own)?.pos??0,ahead=positions.filter(h=>h.name!==own&&h.pos>ownPos).sort((a,b)=>a.pos-b.pos),unshieldedAhead=ahead.filter(h=>!active.some(e=>e.power==="shield"&&e.horse===h.name)),blockTarget=unshieldedAhead[0]?.name,targetActive=active.some(e=>e.horse===blockTarget&&e.power!=="shield");const block=$("#pwBlock");if(block)block.disabled=!!powerPendingKind||!playing||frame>=(Number(S?.distance)||V.D)*FPS||!(counts.block>0)||!blockTarget||targetActive;
-  if(powerPendingKind){$("#powerNote").textContent=`Sending ${powerPendingKind}…`}
+  let blocked=false;if(V.moves&&playing){const mi=V.hs.findIndex(h=>h.name===own);if(mi>=0){const lk=Math.floor(V.laneVal[mi]+.5);blocked=V.hs.some((h,j)=>j!==mi&&Math.floor(V.laneVal[j]+.5)===lk&&V.pos[j]>V.pos[mi]&&V.pos[j]-V.pos[mi]<LANE_GAP+40)}}
+  for(const id of ["pwWhip","pwSpur"]){const b=$("#"+id);if(b){b.style.outline=blocked?"2px solid #e0443a":"";b.title=blocked?"Blocked: a horse is right ahead in your lane, so this cannot make you faster until you move lane":""}}
+  if(blocked&&!powerPendingKind&&!powerStatusMessage){$("#powerNote").textContent="⛔ Blocked behind a horse: Whip and Spur cannot help until you move to a free lane."}
+  else if(powerPendingKind){$("#powerNote").textContent=`Sending ${powerPendingKind}…`}
   else if(powerStatusMessage){$("#powerNote").textContent=powerStatusMessage}
   else if(ownActive&&playing){const e=active.find(e=>e.horse===own&&e.power!=="shield"),left=(Math.max(0,e.end_frame-frame)/FPS).toFixed(1);$("#powerNote").textContent=e.power==="block"?`${e.ai?"AI ":""}Block on your horse · Whip and Spur back in ${left}f`:`${e.power[0].toUpperCase()+e.power.slice(1)} working on your horse · Whip and Spur back in ${left}f`}
   else if(active.length)$("#powerNote").textContent=active.map(e=>`${e.ai?"AI ":""}${e.power} on ${e.horse} · ${(Math.max(0,e.end_frame-frame)/FPS).toFixed(1)}f left`).join(" · ");else $("#powerNote").textContent=playing?(blockTarget?`Block can target ${blockTarget}. Shield lasts ${S?.shield_duration||1}f.`:ahead.length?"Horse(s) ahead are protected by Shield.":"No horse ahead to block."):"Powers are ready when the host is running the race."}

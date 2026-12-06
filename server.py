@@ -165,6 +165,7 @@ def bend_simulate(room, upto=None, probe=None):
     """Lane Change mode: run the race frame by frame with moving lanes (lanes are counted in twentieths so two presses can chain).
     - An auto horse moves one lane toward the rail when no horse is within 1.5 lengths behind or ahead in that lane.
     - A faster auto horse stuck behind a slower one in its lane moves one lane outward when that lane is free.
+    - In the last two furlongs auto horses stop drifting to the rail; any horse with a horse right ahead moves outward to open lane.
     - Everyone follows: nobody may come closer than one length to the horse in front of it in the same lane; the ground lost
       counts as rank points (a Spur cannot help a horse that is boxed in).
     - A manual horse (its player switched Auto off) changes lane only on a press (In or Out), when the lane it asks for has one
@@ -270,9 +271,10 @@ def bend_simulate(room, upto=None, probe=None):
                 continue
             cur = lane20[i] // M
             moved = None
-            if cur > 1 and room_in(occ, cur - 1, i, istep):
+            stretch = fr >= (D - 2) * RACE_FPS      # last two furlongs: nobody drifts to the rail, and any horse with a horse right ahead looks for open lane to attack
+            if cur > 1 and not stretch and room_in(occ, cur - 1, i, istep):
                 moved = cur - 1
-            elif cur < count and any(j != i and 0 < pos[j] - pos[i] < BEND_LANE_ZONE and istep[i] > istep[j] for j in occ.get(cur, ())) \
+            elif cur < count and any(j != i and 0 < pos[j] - pos[i] < BEND_LANE_ZONE and (stretch or istep[i] > istep[j]) for j in occ.get(cur, ())) \
                     and room_in(occ, cur + 1, i, istep):
                 moved = cur + 1
             if moved is not None:
