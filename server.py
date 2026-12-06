@@ -948,7 +948,7 @@ def room_state(room, token):
               hide_ai_training=bool(room.get("hide_ai_training", True)),
               your_horse_id=me["horse"].get("roster_id") if me and me.get("horse") else None,
               your_jockey_choice=me.get("jockey_choice") if me else None,
-              your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, lane_auto=bool(room.get("lane_auto", {}).get(me["name"], True)) if me else True, your_powers={**room_power_counts(room), **(me.get("powers", {}) if me else {})},
+              your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, lane_auto=bool(room.get("lane_auto", {}).get(me["name"], False)) if me else False, your_powers={**room_power_counts(room), **(me.get("powers", {}) if me else {})},
               power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), power_counts_custom=bool(room.get("power_counts_custom", False)), max_ai=max_ai,
               ai_use_powers=bool(room.get("ai_use_powers", False)),
               shield_enabled=bool(room.get("shield_enabled", False)), shield_duration=room.get("shield_duration", 1),
@@ -1641,7 +1641,7 @@ def api(path, d):
             room["result"]["bend"]["strength"] = float(room.get("bend_strength", 1.0))
             room["result"]["bend"]["moves"] = bool(room.get("bend_moves"))
             room["result"]["bend"]["manual"] = [h["name"] for h in room["result"]["horses"]
-                                                if room["result"]["bend"]["moves"] and not h["ai"] and room.get("lane_auto", {}).get(h["owner"], True) is False]
+                                                if room["result"]["bend"]["moves"] and not h["ai"] and not room.get("lane_auto", {}).get(h["owner"], False)]
             if room.get("bend_demo"):
                 # demo: every horse runs the same base speed (rank 0) in every furlong, so only the bends and lanes change the order
                 for horse in room["result"]["horses"]:
