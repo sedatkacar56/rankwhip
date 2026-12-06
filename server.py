@@ -1891,23 +1891,41 @@ def api(path, d):
             raise Err("Block must target another horse in this race.")
         hold = None
         start = cur
-        if kind in ("whip", "spur", "push"):
-            # presses are always counted: one made while this horse already has a power (or queued ones) is kept and starts the moment that one finishes
-            mine = [e for e in room.get("power_events", []) if e["horse"] == own_horse and e.get("power") != "shield" and e["end_frame"] > cur]
-            last = max(mine, key=lambda e: e["end_frame"]) if mine else None
+        own_events = [e for e in room.get("power_events", []) if e["horse"] == own_horse and e.get("power") != "shield" and e["end_frame"] > cur]
+        if kind in ("whip", "spur"):
+            if any(e.get("power") != "push" and e["start_frame"] <= cur for e in own_events):
+                raise Err("That horse already has an active power.")
+            for e in own_events:       # a Whip or Spur replaces any Push that is running or waiting
+                if e.get("power") == "push":
+                    if e["start_frame"] <= cur:
+                        e["end_frame"] = cur
+                    else:
+                        room["power_events"].remove(e)
+        elif kind == "push":
+            # Push presses are always counted: one made while another power runs waits for it; up to 3 Pushes can be running or waiting
+            pushes = [e for e in own_events if e.get("power") == "push"]
+            if len(pushes) >= 3:
+                for e in pushes:
+                    if e["start_frame"] <= cur:
+                        e["end_frame"] = cur
+                    else:
+                        room["power_events"].remove(e)
+                powers[kind] -= 1
+                apply_power_events(room)
+                raise Err("Too many Pushes: all your running and waiting Pushes were cancelled.")
+            last = max(own_events, key=lambda e: e["end_frame"]) if own_events else None
             if last:
                 start = last["end_frame"]
             if start >= finish:
-                raise Err("Not enough race left to queue that power.")
-            duration = min(round(float(room.get("push_len", 0.25)) * RACE_FPS), finish - start) if kind == "push" else min(RACE_FPS, finish - start)
-            if kind == "push":
-                horse_now = next(h for h in room["result"]["horses"] if h["name"] == own_horse)
-                ranks_now = horse_now.get("base_ranks", horse_now["ranks"])
-                # first press of a chain holds the speed you have when it starts; each Push right after another holds one rank slower than it
-                if last and last.get("power") == "push":
-                    hold = min(len(room["result"]["horses"]) - 1.0, last["hold"] + float(room.get("push_loss", 1)))
-                else:
-                    hold = float(ranks_now[min(len(ranks_now) - 1, int(start // RACE_FPS))])
+                raise Err("Not enough race left to queue that Push.")
+            duration = min(round(float(room.get("push_len", 0.25)) * RACE_FPS), finish - start)
+            horse_now = next(h for h in room["result"]["horses"] if h["name"] == own_horse)
+            ranks_now = horse_now.get("base_ranks", horse_now["ranks"])
+            # the first Push of a chain holds the speed you have when it starts; each Push right after another holds one rank slower than it
+            if last and last.get("power") == "push":
+                hold = min(len(room["result"]["horses"]) - 1.0, last["hold"] + float(room.get("push_loss", 1)))
+            else:
+                hold = float(ranks_now[min(len(ranks_now) - 1, int(start // RACE_FPS))])
         else:
             for event in room.get("power_events", []):
                 if event["horse"] == target and event["start_frame"] <= cur < event["end_frame"]:
