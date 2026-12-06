@@ -1455,6 +1455,13 @@ def api(path, d):
                 or look.get("jockey") not in ("new", "classic") or look.get("ride") not in ("bounce", "still"):
             raise Err("Choose one of the available horse looks.")
         room["look"] = {"horse": look["horse"], "jockey": look["jockey"], "ride": look["ride"]}
+        # also the host's rails, scenery and starting gate: everybody in the room sees the same track (names, horse size and spacing stay personal)
+        if look.get("rail") in ("classic", "modern", "wood", "hedge"):
+            room["look"]["rail"] = look["rail"]
+        if look.get("scenery") in ("auto", "full", "less", "none"):
+            room["look"]["scenery"] = look["scenery"]
+        if isinstance(look.get("gate"), bool):
+            room["look"]["gate"] = look["gate"]
         return room_state(room, me["token"])
     if path == "/api/chat":
         message = clean_room_message(d.get("message"))
