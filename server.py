@@ -512,6 +512,16 @@ def clean_power_counts(values, distance):
     return out
 
 
+def player_power_counts(room, player):
+    """A player's own starting powers: the room's counts, except the host's own unsaved counts (typed but not saved for everyone)."""
+    counts = room_power_counts(room)
+    mine = room.get("host_power_counts")
+    if mine and player.get("token") == room.get("host"):
+        counts.update({k: v for k, v in mine.items() if k in ("whip", "spur", "block")})
+        counts["push"] = counts["whip"] if room.get("push_on") else 0
+    return counts
+
+
 def room_power_counts(room):
     counts = clean_power_counts(room.get("power_count_settings"), room["distance"])
     counts["shield"] = 1 if room.get("shield_enabled", False) else 0
@@ -971,7 +981,7 @@ def room_state(room, token):
               your_horse_id=me["horse"].get("roster_id") if me and me.get("horse") else None,
               your_jockey_choice=me.get("jockey_choice") if me else None,
               your_plan=me["plan"] if me and room.get("horse_mode", "own") == "own" else None, lane_auto=bool(room.get("lane_auto", {}).get(me["name"], False)) if me else False, your_powers={**room_power_counts(room), **(me.get("powers", {}) if me else {})},
-              power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), power_counts_custom=bool(room.get("power_counts_custom", False)), max_ai=max_ai,
+              power_limits=room_power_counts(room), default_power_limits=power_counts(room["distance"]), power_counts_custom=bool(room.get("power_counts_custom", False)), host_power_counts=(room.get("host_power_counts") if me and me["token"] == room["host"] else None), max_ai=max_ai,
               ai_use_powers=bool(room.get("ai_use_powers", False)),
               shield_enabled=bool(room.get("shield_enabled", False)), shield_duration=room.get("shield_duration", 1),
               power_effect_pct={k: round(v * 100) for k, v in room.get("power_effects", DEFAULT_POWER_EFFECTS).items()},
@@ -1568,6 +1578,7 @@ def api(path, d):
             # a new distance always brings that distance's standard counts back, even after the host had typed their own
             room["power_count_settings"] = power_counts(D)
             room["power_counts_custom"] = False
+            room.pop("host_power_counts", None)
             for p in room["players"]:
                 p["powers"] = room_power_counts(room)
             if room.get("horse_mode") == "random": assign_random_roster(room)
@@ -1581,9 +1592,16 @@ def api(path, d):
                     p["solo_plans"] = [None] * room["solo_horse_count"]
                     draw_solo_horses(room, p)
                 room["ai_field"] = None
-        if updated_power_counts is not None:
+        if updated_power_counts is not None and not use_default_counts and d.get("power_counts_save") is False:
+            # typed but not saved: only the host uses these; everybody else keeps the saved / distance-default counts
+            room["host_power_counts"] = {k: updated_power_counts[k] for k in ("whip", "spur", "block")}
+            for p in room["players"]:
+                if p["token"] == room["host"]:
+                    p["powers"] = player_power_counts(room, p)
+        elif updated_power_counts is not None:
             room["power_count_settings"] = updated_power_counts
             room["power_counts_custom"] = not use_default_counts
+            room.pop("host_power_counts", None)
             for p in room["players"]:
                 p["powers"] = dict(room_power_counts(room))
         if isinstance(d.get("power_effect_pct"), dict):
@@ -1701,7 +1719,7 @@ def api(path, d):
         room["ai_powers"] = {h["name"]: room_power_counts(room) for h in room["result"]["horses"] if h["ai"]}
         room["ai_next_power_frame"], room["ai_power_rotation"] = {}, {}
         for p in room["players"]:
-            p["powers"] = room_power_counts(room)
+            p["powers"] = player_power_counts(room, p)
         fm = room.setdefault("form", {})
         for hz in room["result"]["horses"]:
             if not hz["ai"]:
@@ -1866,7 +1884,7 @@ def api(path, d):
         room["round"] += 1
         for p in room["players"]:
             p["plan"] = p.get("solo_plans", [None])[0] if room.get("solo_mode") else None
-            p["powers"] = room_power_counts(room)
+            p["powers"] = player_power_counts(room, p)
         if room.get("horse_mode") == "random" and (not room.get("solo_mode") and room.get("change_horses_on_replay", True)):
             assign_random_roster(room)
         if room.get("solo_mode"):
