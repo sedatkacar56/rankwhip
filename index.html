@@ -1253,8 +1253,8 @@ function ride9Poses(pct=100){if(RIDE9_POSES[pct])return RIDE9_POSES[pct];RIDE9_P
 // The picture is small and its jockeys are not on a grid, so every pose is cut out, scaled to the riding jockey's size and set on
 // the same heel and ground line in a 600x720 cell (with room above for the raised whip). The colouring then works as for the riding strip.
 // the whip lasts 27 columns: the horse runs three normal strides (its 9 gallop frames, repeated) while the jockey goes through his nine poses slowly,
-// holding the standing, whip-raised poses longer so the hit can be seen
-const WHIP_SEQ=[0,0,1,1,1,2,2,2,2,2,2,3,3,3,3,4,4,4,5,5,5,6,6,7,7,8,8];
+// order: crouch, rise a little with the rein hand still low (1), whip arm cocked far back for swing room (2), the strike (3), then settling back (4-8)
+const WHIP_SEQ=[0,0,1,1,1,1,1,2,2,2,2,2,2,3,3,3,4,4,5,5,6,6,7,7,8,8,8];
 const WHIP9={src:"assets/backgrounds/jockey-whip-9-frames.png?v=1",cell:[600,720],heel:[240,685],k:2.55,n:9};
 let WHIP9_POSES={};
 function whipNormalize(im){const W=im.width,H=im.height,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);const d=g.getImageData(0,0,W,H).data,on=new Uint8Array(W);
