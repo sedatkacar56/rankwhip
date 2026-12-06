@@ -109,6 +109,8 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 #view{position:relative;overflow:hidden;border:1px solid #0004;border-radius:10px;background:#3b7a3b;height:728px;margin:8px 0;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}#view.is-panning{cursor:grabbing}#view img{-webkit-user-drag:none;user-select:none}
 #raceStage{position:relative;width:100%;height:728px}
 .look-guest .host-look{display:none!important}
+.tv-turn{position:absolute;inset:0;z-index:36;opacity:0;pointer-events:none;transition:opacity .35s}.tv-turn.on{opacity:1}.tv-turn canvas{width:100%;height:100%;display:block}
+.tv-cap{position:absolute;left:14px;top:96px;background:#000a;color:#fff;font:700 15px system-ui,sans-serif;padding:5px 10px;border-radius:8px}
 .block-ask{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:200;background:#fffdf6;border:2px solid #1f7a4a;border-radius:14px;padding:14px 18px;box-shadow:0 10px 40px #0005;max-width:min(92vw,520px);font-size:15px;line-height:1.5}
 .block-ask .row{margin-top:10px;gap:8px}
 .trackmap-box{flex-basis:100%;width:100%;margin:6px 0}.trackmap{width:100%;max-width:640px;height:auto;border-radius:12px;display:block;border:1px solid #0003}
@@ -570,6 +572,9 @@ function trackShape(key){const T=TRACK_SHAPES[key];if(!T)return null;if(TMAP_CAC
 function trackAt(S,s){const lap=S.lap;s=((s%lap)+lap)%lap;const c=S.cum;let lo=0,hi=S.pts.length;while(hi-lo>1){const m=(lo+hi)>>1;if(c[m]<=s)lo=m;else hi=m}
   const a=S.pts[lo],b=S.pts[(lo+1)%S.pts.length],t=(s-c[lo])/Math.max(1e-9,c[lo+1]-c[lo]),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
   return {x:a[0]+dx*t,y:a[1]+dy*t,tx:dx/l,ty:dy/l}}
+// how much the course is turning at s: 0 on a straight, 1 in the middle of the tightest turn
+function trackTurn(S,s){if(S.kmax==null){let m=0;for(let u=0;u<S.lap;u+=.05){const a=trackAt(S,u),b=trackAt(S,u+.08);m=Math.max(m,Math.abs(a.tx*b.ty-a.ty*b.tx))}S.kmax=m||1}
+  const a=trackAt(S,s),b=trackAt(S,s+.08);return Math.min(1,Math.abs(a.tx*b.ty-a.ty*b.tx)/S.kmax)}
 function trackHill(S,s){const H=S.T.hill;if(!H||!H.length)return 0;const lap=S.lap,f=((((s-S.sF)%lap)+lap)%lap)/lap;let p=H[H.length-1],q=H[0];
   for(let i=0;i<H.length;i++){if(H[i][0]<=f)p=H[i];if(H[i][0]>f){q=H[i];break}}if(q===H[0]&&f>=p[0])q=[1,H[0][1]];return p[1]+(q[1]-p[1])*((f-p[0])/Math.max(1e-9,q[0]-p[0]))}
 // where a race of D furlongs starts: D furlongs back from the finish
@@ -616,7 +621,7 @@ function toggleTrackView(){UI.map=!UI.map;const b=$("#mapbtn");if(b)b.classList.
 // each horse's sideways place: from its starting stall, every horse moves in toward the rail when there is room, and stays out
 // when a horse is beside it or just in front on the inside (so faster horses go round the outside). Same for everyone: it comes
 // from the positions of the race the server already decided.
-function updateRaceLanes(v){const N=v.hs.length,slot=1/Math.max(1,N-1),lead=Math.max(...v.pos);if(!v.lat)v.lat=v.hs.map((z,i)=>((z.start_lane||i+1)-1)*slot);
+function updateRaceLanes(v){if(v._latFrame===v.frame&&v.mapD)return;v._latFrame=v.frame;const N=v.hs.length,slot=1/Math.max(1,N-1),lead=Math.max(...v.pos);if(!v.lat)v.lat=v.hs.map((z,i)=>((z.start_lane||i+1)-1)*slot);
   const lf=Math.max(0,Math.min(v.D,v.frame/FPS)),d=v.hs.map((z,i)=>v.raceOver||v.fin[i]!=null?v.D:Math.max(0,Math.min(v.D,lf-(lead-v.pos[i])/200*MAP_GAP)));
   const ord=v.hs.map((_,i)=>i).sort((a,b)=>d[b]-d[a]),placed=[],tgt=new Array(N);
   for(const i of ord){let k=0;for(;k<N;k++){const lat=k*slot;if(!placed.some(j=>Math.abs(d[j]-d[i])<1.6*MAP_GAP&&Math.abs(tgt[j]-lat)<slot*.9))break}tgt[i]=k*slot;placed.push(i)}
@@ -624,6 +629,51 @@ function updateRaceLanes(v){const N=v.hs.length,slot=1/Math.max(1,N-1),lead=Math
 function drawRaceTrackMap(){const v=V,cv=$("#tmapCv");if(!v||!cv||!UI.map)return;const key=raceTrackKey();if(!TRACK_SHAPES[key]){$("#tmapCap").textContent="The whole-track view is ready for Bluegrass Downs so far.";cv.getContext("2d").clearRect(0,0,cv.width,cv.height);return}
   updateRaceLanes(v);const me=myHorse();drawTrackMap(cv,key,v.D,v.hs.map((z,i)=>({d:v.mapD[i],lat:v.lat[i],color:z.color,num:z.start_lane||i+1,mine:!!me&&z.name===me})),{ground:S?.result?.ground||S?.ground,pad:110,bg:"#2f6a2a"});
   const S2=trackShape(key);$("#tmapCap").textContent=`${TRACK_LOOKS[key]?.name||""} · ${v.D} furlongs · ${S2.lap}-furlong lap · inside horses save ground on the turns`}
+// ===== TV camera on the turns (optional, looks only: who wins never changes) =====
+// When the leader reaches a turn the camera cuts to a painted turn: first horses running away into the bend, then coming
+// back toward the camera out of it. Pictures by ChatGPT; paths below are measured on them (1920x1080), in running order.
+const TV={scenes:["assets/backgrounds/turn-scene-1.png?v=1","assets/backgrounds/turn-scene-2.png?v=1"],sheets:{away:"assets/backgrounds/horse-turn-away.png?v=1",toward:"assets/backgrounds/horse-turn-toward.png?v=1"},
+  // [x, y, half the track's width there]; the inside rail is on the horses' left
+  paths:[[[520,1075,420],[1000,905,330],[1380,745,240],[1600,600,150],[1700,480,85],[1690,400,48]],
+         [[760,402,34],[420,440,60],[190,560,120],[230,760,230],[640,950,340],[1250,1075,430]]],
+  sheet:["away","toward"],grow:{toward:{4:1.19}},sc:.6,horseH:[[330,60],[1080,560]]};
+const TV_IMG={},TV_SPR=new Map();
+function tvLoad(src){return TV_IMG[src]||(TV_IMG[src]=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("turn picture missing"));im.src=src}))}
+// one horse's sheet in its coat and silks: the jockey (the top 40% of the rider column under the helmet) gets the silks,
+// the rest of the grey horse is shaded in its coat colour; frames are drawn feet-down at the same spot
+function tvSprite(kind,coat,silks){const key=kind+"|"+JSON.stringify(coat)+"|"+JSON.stringify(silks);if(TV_SPR.has(key))return TV_SPR.get(key);
+  const p=tvLoad(TV.sheets[kind]).then(im=>{const F=400,sc=TV.sc,f=Math.round(F*sc),c=document.createElement("canvas");c.width=f*9;c.height=f;const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingQuality="high";
+    for(let k=0;k<9;k++){const gr=(TV.grow[kind]||{})[k]||1,w=f*gr;g.drawImage(im,k*F,0,F,F,k*f+(f-w)/2,(f-w)*379/400,w,w)}
+    const W=c.width,id=g.getImageData(0,0,W,f),d=id.data,body=COAT_RGB[coat?.body]||COAT_RGB.grey,J=silkRgb(silks?.jacket??1),Cp=silkRgb(silks?.cap??silks?.jacket??1),T=silkRgb(silks?.trousers??16),Sl=silkRgb(silks?.sleeves??silks?.jacket??1);
+    for(let k=0;k<9;k++){let y0=f,yb=0,hx=0;for(let y=0;y<f;y++)for(let x=0;x<f;x++){const a=d[(y*W+k*f+x)*4+3];if(a<100)continue;if(y<y0){y0=y;hx=x}if(y>yb)yb=y}const H=Math.max(1,yb-y0);
+      for(let y=0;y<f;y++)for(let x=0;x<f;x++){const q=(y*W+k*f+x)*4;if(d[q+3]<8)continue;const l=.299*d[q]+.587*d[q+1]+.114*d[q+2],v=(y-y0)/H,jock=v<.42&&x>hx-.24*H&&x<hx+.08*H;let col,sh;
+        if(jock&&(v<=.27?l>120:l>226)){col=v<.075?Cp:v>.27?T:(x<hx-.12*H?Sl:J);sh=Math.max(.5,Math.min(1.12,l/228))}else if(jock){continue}else{col=body;sh=Math.max(.35,Math.min(1.25,l/205))}
+        d[q]=Math.min(255,col[0]*sh);d[q+1]=Math.min(255,col[1]*sh);d[q+2]=Math.min(255,col[2]*sh)}}
+    g.putImageData(id,0,0);return {cv:c,f}});p.catch(()=>TV_SPR.delete(key));TV_SPR.set(key,p);return p}
+function tvPathAt(P,t){t=Math.max(0,Math.min(1,t));const n=P.length-1,u=t*n,i=Math.min(n-1,Math.floor(u)),a=P[i],b=P[i+1],r=u-i,x=a[0]+(b[0]-a[0])*r,y=a[1]+(b[1]-a[1])*r,hw=a[2]+(b[2]-a[2])*r,dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return {x,y,hw,nx:dy/l,ny:-dx/l}}
+// where the leader is in a turn: [which turn half 0/1, 0..1 through that half], or null on a straight
+function tvTurnPhase(S,s){if(!S.turns){S.turns=[];let inT=false,a=0;for(let u=0;u<=S.lap+.01;u+=.02){const t=trackTurn(S,u)>.5;if(t&&!inT){inT=true;a=u}if(!t&&inT){inT=false;S.turns.push([a,u])}}}
+  const lap=S.lap,m=((s%lap)+lap)%lap;for(const [a,b] of S.turns)if(m>=a&&m<b){const u=(m-a)/(b-a);return u<.5?[0,u/.5]:[1,(u-.5)/.5]}return null}
+function tvOn(){return !!LAY.tvTurns&&!!TRACK_SHAPES[raceTrackKey()]}
+function drawTvTurn(v){let el=$("#tvTurn");const TS=trackShape(raceTrackKey());if(!tvOn()||!TS||!v.mapD){if(el)el.classList.remove("on");return}
+  const s0=raceStartAt(TS,v.D),lead=Math.max(...v.mapD),ph=v.raceOver?null:tvTurnPhase(TS,s0+lead);if(!ph){if(el)el.classList.remove("on");return}
+  if(!el){$("#view").insertAdjacentHTML("beforeend",`<div id="tvTurn" class="tv-turn"><canvas></canvas><div class="tv-cap"></div></div>`);el=$("#tvTurn")}
+  const cv=el.querySelector("canvas"),W=$("#view").clientWidth,H=$("#view").clientHeight;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}el.classList.add("on");
+  el.querySelector(".tv-cap").textContent="🎥 "+trackSideName(TS,s0+lead).replace(/^the /,"").replace(/^./,c=>c.toUpperCase());
+  const [k,u]=ph,scene=TV.scenes[k],img=TV_IMG[scene+"#"];tvLoad(scene).then(im=>{TV_IMG[scene+"#"]=im});const g=cv.getContext("2d");if(!img){g.fillStyle="#3d7a33";g.fillRect(0,0,W,H);return}
+  // the picture covers the screen (cut top and bottom if needed)
+  const sc=Math.max(W/1920,H/1080),oy=(H-1080*sc)/2;
+  const P=TV.paths[k],kind=TV.sheet[k],pl=.12+.78*u,me=myHorse(),now=performance.now(),hs=[];
+  v.hs.forEach((z,i)=>{const p=pl-(lead-v.mapD[i])*.75;if(p<0||p>1)return;const pt=tvPathAt(P,p),lat=v.lat?.[i]??.5,off=pt.hw*(.78-1.56*lat),x=pt.x+pt.nx*off,y=pt.y+pt.ny*off,
+    hh=TV.horseH[0][1]+(TV.horseH[1][1]-TV.horseH[0][1])*Math.max(0,(y-TV.horseH[0][0])/(TV.horseH[1][0]-TV.horseH[0][0]));hs.push({i,z,x,y,hh})});
+  // follow the pack (weighted to the nearest, biggest horses); keep the picture covering the screen
+  let mx=960;if(hs.length){let sw=0,sx=0;for(const h of hs){sw+=h.hh;sx+=h.x*h.hh}mx=sx/sw}const want=Math.max(W-1920*sc,Math.min(0,W/2-mx*sc));
+  if(v.tvK!==k||v.tvOx==null){v.tvK=k;v.tvOx=want}else v.tvOx+=(want-v.tvOx)*.08;const ox=v.tvOx;g.drawImage(img,ox,oy,1920*sc,1080*sc);
+  hs.sort((a,b)=>a.y-b.y);for(const h of hs){const z=h.z,lane=h.i+1,coat=cleanHorseCoat(z.horse_coat)||(Number(z.horse_design)?REAL_DESIGN_COATS[(Number(z.horse_design)-1)%12]:LANE_COATS[(lane-1)%LANE_COATS.length]),silks=z.silks||REAL_LANE_SILKS[(lane-1)%12],
+      key=kind+"|"+JSON.stringify(coat)+"|"+JSON.stringify(silks),spr=TV_SPR.get(key);if(!spr||!spr.done){if(!spr)tvSprite(kind,coat,silks).then(r=>{TV_SPR.get(key).done=r});continue}
+    const r=spr.done,fr=Math.floor(now/(REAL_MS/9)+h.i*3)%9,size=h.hh*sc*(400/270),X=ox+h.x*sc,Y=oy+h.y*sc;g.drawImage(r.cv,fr*r.f,0,r.f,r.f,X-size/2,Y-size*(379/400),size,size);
+    if(size<70)continue;const [cl,nc]=REAL_CLOTHS[(lane-1)%REAL_CLOTHS.length],bw=Math.max(14,size*.07),by=Y-size*(379/400)+size*.18;g.fillStyle=cl;g.strokeStyle=z.name===me?"#ffe14d":"rgba(0,0,0,.5)";g.lineWidth=z.name===me?3:1;g.beginPath();g.roundRect?g.roundRect(X-bw/2,by-bw*.9,bw,bw*.8,3):g.rect(X-bw/2,by-bw*.9,bw,bw*.8);g.fill();g.stroke();
+    g.fillStyle=nc;g.font=`bold ${Math.round(bw*.6)}px Arial,sans-serif`;g.textAlign="center";g.fillText(String(z.start_lane||lane),X,by-bw*.28)}}
 function viewHtml(R){let y=0;const look=TRACK_LOOKS[R?.track]||TRACK_LOOKS[S?.track]||TRACK_LOOKS.classic,wx=RACE_WEATHERS[R?.weather]||{},
     fil=(...f)=>{const v=f.filter(x=>x&&x!=="none").join(" ");return v?`;filter:${v}`:""},ls=LAYERS.map((hh,k)=>{let s="";const gr=RACE_GROUNDS[R?.ground||"firm"];if(look.top&&k<3){if(k===0)s=`<div class="layer" style="top:0;height:250px;background-image:url(${look.top});background-size:${TILE}px 250px${fil(wx.sky)}"></div>`}else if(gr&&k>=3&&k<6){if(k===3)s=`<div class="layer" style="top:${y}px;height:358px;background-image:url(${gr.img});background-size:${TILE}px 358px${fil(gr.calm,wx.ground)}"></div>`}else s=`<div class="layer" style="top:${y}px;height:${hh}px;background-image:url(assets/track/${k+1}.jpg)${fil(k<3?wx.sky:wx.ground)}"></div>`;y+=hh;return s}).join("");
   const host=S&&S.host;
@@ -635,6 +685,7 @@ function viewHtml(R){let y=0;const look=TRACK_LOOKS[R?.track]||TRACK_LOOKS[S?.tr
    <label class="host-look" title="Which jockey rides the realistic horses">Jockey <select onchange="setJockeyStyle(this.value)">${[["new","New jockey"],["classic","Classic jockey"]].map(([v,t])=>`<option value="${v}" ${jockeyStyle()===v?"selected":""}>${t}</option>`).join("")}</select></label>
    <label class="host-look" title="How the jockey rides the realistic horses">Jockey ride <select onchange="setJockeyMove(this.value)"><option value="bounce" ${jockeyMove()==="bounce"?"selected":""}>Bounces with the horse</option><option value="still" ${jockeyMove()==="still"?"selected":""}>Still (no shaking)</option></select></label>
    <label title="How big the jockey on the realistic horses is">Jockey size <input type="range" min="70" max="140" step="5" value="${jockeyPct()}" oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="setJockeySize(this.value)"> <b>${jockeyPct()}%</b></label>
+   <label title="On Bluegrass Downs the camera cuts to the turn: horses run away into the bend and come back out (looks only)"><input type="checkbox" ${LAY.tvTurns?"checked":""} onchange="LAY.tvTurns=this.checked;lsSet('frLay2',LAY);if(V)vRender()"> 🎥 TV camera on the turns</label>
    <label>Rails <select onchange="setRail(this.value)">${RAILS.map(([v,t])=>`<option value="${v}" ${railStyle()===v?"selected":""}>${t}</option>`).join("")}</select></label>
    <label>Scenery <select id="sceneryCtl" onchange="setScenery(this.value)">${[["auto","Auto"],["full","Full"],["less","Less"],["none","None"]].map(([v,l])=>`<option value="${v}" ${(LAY.scenery||"auto")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
    <label><input type="checkbox" ${UI.showFurlongBadge?"checked":""} onchange="setFurlongBadge(this.checked)"> My current furlong · training / rank</label><label>Badge size <input type="range" min="20" max="56" step="2" value="${UI.furlongBadgeSize||32}" oninput="setFurlongBadgeSize(this.value)"> <span id="furlongBadgeSizeValue">${UI.furlongBadgeSize||32}px</span></label>
@@ -1396,7 +1447,7 @@ function vRender(){const v=V,D=v.D,viewW=$("#view").clientWidth,vw=viewW/(v.stag
   const ord=v.hs.map((_,i)=>i).sort((a,b)=>v.raceOver?v.hs[a].position-v.hs[b].position:v.fin[a]!==null||v.fin[b]!==null?(v.fin[a]===null?1:v.fin[b]===null?-1:v.fin[a]-v.fin[b]):v.pos[b]-v.pos[a]),k=ord.join(",")+v.raceOver;
   const lp=Math.max(...v.pos),t0=v.hs[ord[0]].total,gap=i=>v.raceOver?Math.max(0,(v.hs[i].total-t0)/4):Math.max(0,(lp-v.pos[i])/200),gt=ord.map((i,r)=>r===0?"":"+ "+lenTxt(gap(i))),k2=k+"|"+gt.join("|");
   if(k2!==v.rk){v.rk=k2;$("#rkb").innerHTML=`<div class="rkb-head"><span>Live order · drag to move</span><button onclick="event.stopPropagation();toggleLiveBoard()">Hide</button></div>`+ord.map((i,r)=>{const z=v.hs[i];return `<div style="background:${z.color}88"><b>${["1st","2nd","3rd"][r]||(r+1)+"th"}</b> &nbsp;#${z.start_lane||i+1} ${silksBadge(z.silks,true)} - ${esc(z.name)} <small>(${z.ai?"AI":esc(z.owner)}) ${esc(z.jockey)}</small>${r===0?"":` <span class="gp">${gt[r]}</span>`}</div>`}).join("");layoutLiveBoard()}
-  vPanels();if(UI.map)drawRaceTrackMap();const now=performance.now();if(!v.pwAt||now-v.pwAt>250){v.pwAt=now;updatePowerControls()}}
+  vPanels();if(UI.map)drawRaceTrackMap();if(tvOn()){updateRaceLanes(v);drawTvTurn(v)}else $("#tvTurn")?.classList.remove("on");const now=performance.now();if(!v.pwAt||now-v.pwAt>250){v.pwAt=now;updatePowerControls()}}
 function vPanels(){const v=V;if(!UI.rk||!v)return;const D=v.D,fin=v.raceOver,f=fin?D:Math.min(D,Math.floor(v.frame/FPS)),key=(fin?"F":f)+"|"+UI.z;if(v.rkKey===key)return;v.rkKey=key;
   const pts=z=>z.ranks.slice(0,f).reduce((a,b)=>a+b,0),zero=z=>z.ranks.slice(0,f).filter(r=>r===0).length,rows=v.hs.map((z,i)=>i).sort((a,b)=>pts(v.hs[a])-pts(v.hs[b])||v.hs[a].ranks[Math.max(0,f-1)]-v.hs[b].ranks[Math.max(0,f-1)]||a-b);
   const hideRanks=`<button onclick="event.stopPropagation();vToggle('rk')" aria-label="Hide ranks">Hide</button>`;
