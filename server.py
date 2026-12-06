@@ -109,6 +109,26 @@ RACE_FPS = 50
 FURLONG_SECONDS = 6.0  # one furlong at 1x speed takes 6 s whatever the field size (was 100 + 5 x horses ms per frame)
 RACE_BASE = 51
 RACE_RUNON = 10
+# Track bend mode (optional room mode): on the turns, a horse's rank gets worse by (its start lane - 1), in proportion to how much
+# of each frame is on a turn. Lane 1 is the rail. Only tracks with a known shape take part: lap length, finish post and the
+# turn stretches, all in furlongs round the lap from the lap's zero point.
+BEND_TRACKS = {"bluegrass": dict(lap=8.0, finish=1.4203851277396535, turns=[(2.0, 4.0), (6.0, 8.0)])}
+
+
+def bend_info(track):
+    b = BEND_TRACKS.get(track)
+    return dict(track=track, lap=b["lap"], finish=b["finish"], turns=[list(t) for t in b["turns"]]) if b else None
+
+
+def bend_on_turn(bend, distance, frame_start):
+    """True when the middle of this 1/50 furlong is on a turn of the course."""
+    s = (bend["finish"] - distance + (frame_start + 0.5) / RACE_FPS) % bend["lap"]
+    return any(a <= s < e for a, e in bend["turns"])
+
+
+def bend_extra(count, base, lane):
+    """How many rank places worse a horse in this lane runs on a full turn (never past last place)."""
+    return max(0.0, min(count - 1.0, base + max(0, int(lane or 1) - 1)) - base)
 POWER_TYPES = {"whip", "spur", "block", "shield"}
 POWER_EFFECT_TYPES = {"whip", "spur", "block"}
 DEFAULT_POWER_EFFECTS = {"whip": 0.25, "spur": 0.5, "block": 0.25}
@@ -506,12 +526,19 @@ def apply_power_events(room):
     events = room.get("power_events", [])
     count = len(result["horses"])
     distance = result["distance"]
+    bend = result.get("bend")
     for horse in result["horses"]:
         base = horse.get("base_ranks", horse["ranks"])
         scores = []
+        cost = 0.0
         for f in range(distance):
             start, end = f * RACE_FPS, (f + 1) * RACE_FPS
             value = float(base[f])
+            if bend:
+                turn_frames = sum(1 for fr in range(start, end) if bend_on_turn(bend, distance, fr))
+                extra = bend_extra(count, base[f], horse.get("start_lane", 1)) * turn_frames / RACE_FPS
+                value += extra
+                cost += extra
             for event in events:
                 if event["horse"] != horse["name"] or event.get("power") == "shield":
                     continue
@@ -520,6 +547,8 @@ def apply_power_events(room):
                     shifted = max(0, min(count - 1, base[f] + event["shift"]))
                     value += (shifted - base[f]) * overlap / RACE_FPS
             scores.append(round(value, 2))
+        if bend:
+            horse["bend_cost"] = round(cost, 2)
         horse["ranks"] = scores
         total = round(sum(scores), 2)
         horse["total"] = int(total) if total.is_integer() else total
@@ -592,6 +621,8 @@ def current_race_positions(room, frame):
             base_ranks = horse.get("base_ranks", horse["ranks"])
             base = base_ranks[min(furlong, distance - 1)]
             positions[horse["name"]] += (RACE_BASE - base) * fraction
+            if result.get("bend") and bend_on_turn(result["bend"], distance, frame_start):
+                positions[horse["name"]] -= bend_extra(count, base, horse.get("start_lane", 1)) * fraction
             for event in events:
                 if event["horse"] != horse["name"] or event.get("power") == "shield":
                     continue
@@ -716,7 +747,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_tracks=sorted(BEND_TRACKS), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1211,6 +1242,12 @@ def api(path, d):
             if d["weather"] not in RACE_WEATHERS:
                 raise Err("Choose one of the available weathers.")
             room["weather"] = d["weather"]
+        if "bend_mode" in d:
+            want_bend = bool(d["bend_mode"])
+            if want_bend != bool(room.get("bend_mode")):
+                room["bend_mode"] = want_bend
+                add_room_message(room, "Room", ("↪ Track bend mode is ON: on the turns every horse's rank gets worse by its start lane minus 1 (lane 1 = rail), in proportion to how much of the furlong is a turn. Only tracks with a known shape take part (Bluegrass Downs so far)."
+                                                 if want_bend else "↪ Track bend mode is OFF: the race uses the normal rules."), "system")
         room["distance"], room["ai"] = D, ai
         room["ai_categories"] = categories
         if category_changed:
@@ -1368,6 +1405,9 @@ def api(path, d):
         rnd.shuffle(lane_order)
         for horse, lane in zip(room["result"]["horses"], lane_order):
             horse["start_lane"] = lane
+        if room.get("bend_mode") and bend_info(room["result"]["track"]):
+            room["result"]["bend"] = bend_info(room["result"]["track"])
+            apply_power_events(room)
         update_race_points(room)
         room["power_events"] = []
         room["ai_powers"] = {h["name"]: room_power_counts(room) for h in room["result"]["horses"] if h["ai"]}
