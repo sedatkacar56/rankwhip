@@ -166,9 +166,11 @@ def bend_on_turn(bend, distance, frame_start):
     return any(a <= s < e for a, e in bend["turns"])
 
 
-def bend_extra(count, base, lane):
-    """How many rank places worse a horse in this lane runs on a full turn (never past last place)."""
-    return max(0.0, min(count - 1.0, base + max(0, int(lane or 1) - 1)) - base)
+def bend_extra(count, base, lane, beyond=False):
+    """How many rank places worse a horse in this lane runs on a full turn. Normally never past last place; with `beyond`
+    (host option) the lane cost is added on top of the rank with no limit."""
+    cost = max(0, int(lane or 1) - 1)
+    return float(cost) if beyond else max(0.0, min(count - 1.0, base + cost) - base)
 POWER_TYPES = {"whip", "spur", "block", "shield"}
 POWER_EFFECT_TYPES = {"whip", "spur", "block"}
 DEFAULT_POWER_EFFECTS = {"whip": 0.25, "spur": 0.5, "block": 0.25}
@@ -576,7 +578,7 @@ def apply_power_events(room):
             value = float(base[f])
             if bend:
                 turn_frames = sum(1 for fr in range(start, end) if bend_on_turn(bend, distance, fr))
-                extra = bend_extra(count, base[f], horse.get("start_lane", 1)) * turn_frames / RACE_FPS
+                extra = bend_extra(count, base[f], horse.get("start_lane", 1), bend.get("beyond")) * turn_frames / RACE_FPS
                 value += extra
                 cost += extra
             for event in events:
@@ -662,7 +664,7 @@ def current_race_positions(room, frame):
             base = base_ranks[min(furlong, distance - 1)]
             positions[horse["name"]] += (RACE_BASE - base) * fraction
             if result.get("bend") and bend_on_turn(result["bend"], distance, frame_start):
-                positions[horse["name"]] -= bend_extra(count, base, horse.get("start_lane", 1)) * fraction
+                positions[horse["name"]] -= bend_extra(count, base, horse.get("start_lane", 1), result["bend"].get("beyond")) * fraction
             for event in events:
                 if event["horse"] != horse["name"] or event.get("power") == "shield":
                     continue
@@ -787,7 +789,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_tracks=sorted(BEND_TRACKS), bend_distances=(bend_distances(room.get("track")) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"]) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_beyond=bool(room.get("bend_beyond")), bend_tracks=sorted(BEND_TRACKS), bend_distances=(bend_distances(room.get("track")) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"]) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1292,6 +1294,12 @@ def api(path, d):
             if d["weather"] not in RACE_WEATHERS:
                 raise Err("Choose one of the available weathers.")
             room["weather"] = d["weather"]
+        if "bend_beyond" in d:
+            want_beyond = bool(d["bend_beyond"])
+            if want_beyond != bool(room.get("bend_beyond")):
+                room["bend_beyond"] = want_beyond
+                add_room_message(room, "Room", ("↪ Bend lane cost can go past last place: a wide horse pays its full lane cost whatever its rank (no limit)."
+                                                 if want_beyond else "↪ Bend lane cost is capped: a horse's rank never goes past last place."), "system")
         if "bend_demo" in d:
             want_demo = bool(d["bend_demo"])
             if want_demo != bool(room.get("bend_demo")):
@@ -1465,6 +1473,7 @@ def api(path, d):
             horse["start_lane"] = lane
         if room.get("bend_mode") and room["result"]["track"] in BEND_TRACKS:
             room["result"]["bend"] = bend_info(room["result"]["track"], room["distance"])
+            room["result"]["bend"]["beyond"] = bool(room.get("bend_beyond"))
             if room.get("bend_demo"):
                 # demo: every horse runs the same base speed (rank 0) in every furlong, so only the bends and lanes change the order
                 for horse in room["result"]["horses"]:
