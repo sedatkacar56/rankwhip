@@ -716,7 +716,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1103,6 +1103,16 @@ def api(path, d):
         cats=sorted(TRAINING_LIBRARY)
         if not category:return dict(categories=cats,plans=[])
         return dict(categories=cats,plans=TRAINING_LIBRARY.get(category,{}).get(str(room["distance"]),[]))
+    if path == "/api/look":
+        # the host's horse pictures and jockey: every guest in the room sees the race the way the host chose (looks only)
+        if not host:
+            raise Err("Only the host can choose how the horses look.")
+        look = d.get("look")
+        if not isinstance(look, dict) or look.get("horse") not in ("calm", "classic", "mixed") \
+                or look.get("jockey") not in ("new", "classic") or look.get("ride") not in ("bounce", "still"):
+            raise Err("Choose one of the available horse looks.")
+        room["look"] = {"horse": look["horse"], "jockey": look["jockey"], "ride": look["ride"]}
+        return room_state(room, me["token"])
     if path == "/api/chat":
         message = clean_room_message(d.get("message"))
         if not message:
