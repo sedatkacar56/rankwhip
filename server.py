@@ -121,13 +121,18 @@ def bend_in_turn(b, pos):
     return any(a < m < e for a, e in b["turns"])
 
 
-def bend_finish(track, distance):
+BEND_CHUTE = 5.0   # Long finish straight: the last 5 furlongs leave the oval and run straight out to the finish
+
+
+def bend_finish(track, distance, chute=0):
     """Where the finish post stands in Track bend mode. The race never starts on a bend (the first furlong lies on a straight) and
     the finish should be smooth too (the last 2 furlongs on a straight). The start is moved to a straight and the finish falls
     where the distance ends. Order of preference: last 2 furlongs straight, else last furlong straight, then the finish nearest
     the course's usual finish post."""
     b = BEND_TRACKS[track]
     lap, best = b["lap"], None
+    if chute:
+        return lap + chute          # the chute starts where the last turn ends (lap position 8) and runs straight for `chute` furlongs
     for i in range(int(lap * 100)):
         start = i / 100.0
         if any(bend_in_turn(b, start + k / 20.0) for k in range(21)):
@@ -142,12 +147,12 @@ def bend_finish(track, distance):
     return best[1] if best else b["finish"]
 
 
-def bend_distances(track):
+def bend_distances(track, chute=0):
     """Distances (5-24 furlongs) at which the course allows a straight first furlong AND straight last 2 furlongs."""
     b = BEND_TRACKS[track]
     out = []
     for D in range(5, 25):
-        bb = dict(b, finish=bend_finish(track, D))
+        bb = dict(b, finish=bend_finish(track, D, chute), chute=chute)
         starts = [bend_on_turn(bb, D, k) for k in range(RACE_FPS)]
         ends = [bend_on_turn(bb, D, D * RACE_FPS - 1 - k) for k in range(2 * RACE_FPS)]
         if not any(starts) and not any(ends):
@@ -274,7 +279,7 @@ def bend_simulate(room, upto=None, probe=None):
                 continue
             cur = lane20[i] // M
             moved = None
-            stretch = fr >= (D - 2) * RACE_FPS      # last two furlongs: nobody drifts to the rail, and any horse with a horse right ahead looks for open lane to attack
+            stretch = fr >= (D - max(2.0, bend.get("chute") or 0)) * RACE_FPS      # last two furlongs (the whole long finish straight when there is one): nobody drifts to the rail, and any horse with a horse right ahead looks for open lane to attack
             if cur > 1 and not stretch and room_in(occ, cur - 1, i, istep):
                 moved = cur - 1
             elif cur < count and any(j != i and 0 < pos[j] - pos[i] < BEND_LANE_ZONE and (stretch or istep[i] > istep[j]) for j in occ.get(cur, ())) \
@@ -293,13 +298,15 @@ def bend_simulate(room, upto=None, probe=None):
     return pos, extra, [x / M for x in lane20], answer
 
 
-def bend_info(track, distance):
+def bend_info(track, distance, chute=0):
     b = BEND_TRACKS.get(track)
-    return dict(track=track, lap=b["lap"], finish=bend_finish(track, distance), turns=[list(t) for t in b["turns"]]) if b else None
+    return dict(track=track, lap=b["lap"], finish=bend_finish(track, distance, chute), turns=[list(t) for t in b["turns"]], chute=float(chute)) if b else None
 
 
 def bend_on_turn(bend, distance, frame_start):
-    """True when the middle of this 1/50 furlong is on a turn of the course."""
+    """True when the middle of this 1/50 furlong is on a turn of the course (the long finish straight has none)."""
+    if bend.get("chute") and frame_start >= (distance - bend["chute"]) * RACE_FPS:
+        return False
     s = (bend["finish"] - distance + (frame_start + 0.5) / RACE_FPS) % bend["lap"]
     return any(a <= s < e for a, e in bend["turns"])
 
@@ -941,7 +948,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_beyond=bool(room.get("bend_beyond")), bend_moves=bool(room.get("bend_moves")), bend_strength=float(room.get("bend_strength", 1.0)), bend_tracks=sorted(BEND_TRACKS), bend_distances=(bend_distances(room.get("track")) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"]) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_beyond=bool(room.get("bend_beyond")), bend_moves=bool(room.get("bend_moves")), bend_strength=float(room.get("bend_strength", 1.0)), bend_tracks=sorted(BEND_TRACKS), bend_chute=bool(room.get("bend_chute")), bend_distances=(bend_distances(room.get("track"), BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"], BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1400,7 +1407,8 @@ def api(path, d):
         eff_track = d.get("track", room.get("track"))
         eff_bend = bool(d["bend_mode"]) if "bend_mode" in d else bool(room.get("bend_mode"))
         if eff_bend and eff_track in BEND_TRACKS:
-            allowed = bend_distances(eff_track)
+            eff_chute = bool(d["bend_chute"]) if "bend_chute" in d else bool(room.get("bend_chute"))
+            allowed = bend_distances(eff_track, BEND_CHUTE if eff_chute else 0)
             if D not in allowed:
                 new_D = min(allowed, key=lambda x: (abs(x - D), -x))
                 bend_note = "↪ Track bend mode: %d furlongs does not fit this course's straights (the start and the finish must be smooth), so the distance is now %d furlongs. Allowed: %s." % (D, new_D, ", ".join(str(x) for x in allowed))
@@ -1457,6 +1465,12 @@ def api(path, d):
             if new_strength != float(room.get("bend_strength", 1.0)):
                 room["bend_strength"] = new_strength
                 add_room_message(room, "Room", "↪ Bend punishment is now %s rank point%s per lane on a full turn furlong." % (("%g" % new_strength), "" if new_strength == 1 else "s"), "system")
+        if "bend_chute" in d:
+            want_chute = bool(d["bend_chute"])
+            if want_chute != bool(room.get("bend_chute")):
+                room["bend_chute"] = want_chute
+                add_room_message(room, "Room", ("↪ Long finish straight is ON: the last 5 furlongs leave the oval and run straight to the finish, with no bends and room to attack."
+                                                 if want_chute else "↪ Long finish straight is OFF: the race finishes on the oval's own home straight."), "system")
         if "bend_moves" in d:
             want_moves = bool(d["bend_moves"])
             if want_moves != bool(room.get("bend_moves")):
@@ -1641,7 +1655,7 @@ def api(path, d):
         for horse, lane in zip(room["result"]["horses"], lane_order):
             horse["start_lane"] = lane
         if room.get("bend_mode") and room["result"]["track"] in BEND_TRACKS:
-            room["result"]["bend"] = bend_info(room["result"]["track"], room["distance"])
+            room["result"]["bend"] = bend_info(room["result"]["track"], room["distance"], BEND_CHUTE if room.get("bend_chute") else 0)
             room["result"]["bend"]["beyond"] = bool(room.get("bend_beyond"))
             room["result"]["bend"]["strength"] = float(room.get("bend_strength", 1.0))
             room["result"]["bend"]["moves"] = bool(room.get("bend_moves"))
