@@ -196,7 +196,7 @@ def bend_simulate(room, upto=None, probe=None):
             for fs in range(max(0, int(e["start_frame"])), min(total, int(math.ceil(e["end_frame"])))):
                 ov = power_event_overlap(events, e, fs, fs + 1)
                 if ov:
-                    pe[i].setdefault(fs, []).append((e["shift"], ov))
+                    pe[i].setdefault(fs, []).append((e, ov))
     base_ranks = [h.get("base_ranks", h["ranks"]) for h in horses]
     lane_no = [int(h.get("start_lane", i + 1)) for i, h in enumerate(horses)]
     idx = {h["name"]: i for i, h in enumerate(horses)}
@@ -253,8 +253,8 @@ def bend_simulate(room, upto=None, probe=None):
         for i in range(count):
             base = base_ranks[i][min(f, D - 1)]
             step = RACE_BASE - base
-            for shift, ov in pe[i].get(fr, ()):
-                shifted = max(0, min(count - 1, base + shift))
+            for ev, ov in pe[i].get(fr, ()):
+                shifted = event_rank(ev, base, count)
                 step += (base - shifted) * ov
             if turn and not any(a <= fr < b for a, b in spurs[i]):
                 ex[i] = bend_extra(count, base, lane20[i] / M, beyond, strength)
@@ -310,6 +310,14 @@ def bend_on_turn(bend, distance, frame_start):
         return False
     s = (bend["finish"] - distance + (frame_start + 0.5) / RACE_FPS) % bend["lap"]
     return any(a <= s < e for a, e in bend["turns"])
+
+
+def event_rank(event, base, count):
+    """The rank a horse runs in while a power is on it. Push holds an absolute rank (never worse than the horse's own);
+    the other powers move the rank by their shift."""
+    if event.get("hold") is not None:
+        return min(base, max(0.0, min(count - 1.0, float(event["hold"]))))
+    return max(0, min(count - 1, base + event["shift"]))
 
 
 def spur_active(events, name, frame):
@@ -507,6 +515,7 @@ def clean_power_counts(values, distance):
 def room_power_counts(room):
     counts = clean_power_counts(room.get("power_count_settings"), room["distance"])
     counts["shield"] = 1 if room.get("shield_enabled", False) else 0
+    counts["push"] = counts["whip"] if room.get("push_on") else 0       # optional Push: as many uses as Whip
     return counts
 
 
@@ -743,7 +752,7 @@ def apply_power_events(room):
                     continue
                 overlap = power_event_overlap(events, event, start, end)
                 if overlap:
-                    shifted = max(0, min(count - 1, base[f] + event["shift"]))
+                    shifted = event_rank(event, base[f], count)
                     value += (shifted - base[f]) * overlap / RACE_FPS
             scores.append(round(value, 2))
         if bend:
@@ -830,7 +839,7 @@ def current_race_positions(room, frame):
                     continue
                 overlap = power_event_overlap(events, event, frame_start, frame_start + 1)
                 if overlap:
-                    shifted = max(0.0, min(count - 1.0, base + event["shift"]))
+                    shifted = event_rank(event, base, count)
                     positions[horse["name"]] += (base - shifted) * overlap
     return positions
 
@@ -949,7 +958,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_beyond=bool(room.get("bend_beyond")), bend_moves=bool(room.get("bend_moves")), bend_strength=float(room.get("bend_strength", 1.0)), bend_tracks=sorted(BEND_TRACKS), bend_chute=bool(room.get("bend_chute")), bend_distances=(bend_distances(room.get("track"), BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"], BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_beyond=bool(room.get("bend_beyond")), bend_moves=bool(room.get("bend_moves")), bend_strength=float(room.get("bend_strength", 1.0)), bend_tracks=sorted(BEND_TRACKS), bend_chute=bool(room.get("bend_chute")), push_on=bool(room.get("push_on")), push_len=float(room.get("push_len", 0.25)), push_loss=float(room.get("push_loss", 1)), bend_distances=(bend_distances(room.get("track"), BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"], BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1472,6 +1481,21 @@ def api(path, d):
                 room["bend_chute"] = want_chute
                 add_room_message(room, "Room", ("↪ Long finish straight is ON: the last 5 furlongs leave the oval and run straight to the finish, with no bends and room to attack."
                                                  if want_chute else "↪ Long finish straight is OFF: the race finishes on the oval's own home straight."), "system")
+        if "push_on" in d:
+            want_push = bool(d["push_on"])
+            if want_push != bool(room.get("push_on")):
+                room["push_on"] = want_push
+                add_room_message(room, "Room", ("↪ Push is ON: it holds your current speed for a short time; each press in a row holds one rank slower, until it reaches your real speed."
+                                                 if want_push else "↪ Push is OFF."), "system")
+        for key, lo, hi, name in (("push_len", 0.25, 2.0, "Push length"), ("push_loss", 0.5, 5.0, "Push rank loss")):
+            if key in d:
+                try:
+                    val = float(d[key])
+                except (TypeError, ValueError):
+                    raise Err(name + " must be a number.")
+                if not math.isfinite(val) or not lo <= val <= hi or abs(val * 4 - round(val * 4)) > 1e-8:
+                    raise Err(name + " must be from " + str(lo) + " to " + str(hi) + " in steps of 0.25.")
+                room[key] = val
         if "bend_moves" in d:
             want_moves = bool(d["bend_moves"])
             if want_moves != bool(room.get("bend_moves")):
@@ -1717,8 +1741,10 @@ def api(path, d):
         if rc["state"] != "play":
             raise Err("Start or resume the race before using a power.")
         kind = str(d.get("power", "")).lower()
-        if kind not in POWER_TYPES:
-            raise Err("Choose Whip, Spur, Block, or Shield.")
+        if kind == "push" and not room.get("push_on"):
+            raise Err("The host has not enabled Push for this race.")
+        if kind not in POWER_TYPES and kind != "push":
+            raise Err("Choose Whip, Spur, Block, Shield, or Push.")
         if kind == "shield" and not room.get("shield_enabled", False):
             raise Err("The host has not enabled Shield for this race.")
         powers = me.setdefault("powers", room_power_counts(room))
@@ -1728,7 +1754,8 @@ def api(path, d):
         if cur < 0:
             raise Err("Wait for the gates to open.")
         finish = room["result"]["distance"] * RACE_FPS
-        duration = min(room.get("shield_duration", 1) * RACE_FPS, finish - cur) if kind == "shield" else min(RACE_FPS, finish - cur)
+        duration = (min(room.get("shield_duration", 1) * RACE_FPS, finish - cur) if kind == "shield"
+                    else min(round(float(room.get("push_len", 0.25)) * RACE_FPS), finish - cur) if kind == "push" else min(RACE_FPS, finish - cur))
         if duration <= 0:
             raise Err("The race has finished; powers are no longer available.")
         own_horse = me["horse"]["name"]
@@ -1748,7 +1775,19 @@ def api(path, d):
         race_names = {horse["name"] for horse in room["result"]["horses"]}
         if target not in race_names or (kind == "block" and target == own_horse):
             raise Err("Block must target another horse in this race.")
+        hold = None
+        own_push = next((e for e in room.get("power_events", []) if e["horse"] == own_horse and e.get("power") == "push" and e["start_frame"] <= cur < e["end_frame"]), None)
+        if kind == "push":
+            horse_now = next(h for h in room["result"]["horses"] if h["name"] == own_horse)
+            ranks_now = horse_now.get("base_ranks", horse_now["ranks"])
+            now_rank = float(ranks_now[min(len(ranks_now) - 1, int(cur // RACE_FPS))])
+            # first press holds the speed you have now; a press while a Push is running holds one step slower than that Push
+            hold = min(len(room["result"]["horses"]) - 1.0, own_push["hold"] + float(room.get("push_loss", 1))) if own_push else now_rank
+        if own_push and kind in ("push", "whip", "spur"):
+            own_push["end_frame"] = cur      # a new press ends the running Push at once (Whip and Spur replace it)
         for event in room.get("power_events", []):
+            if event is own_push and kind in ("push", "whip", "spur"):
+                continue
             if event["horse"] == target and event["start_frame"] <= cur < event["end_frame"]:
                 if kind == "shield" and event.get("power") == "shield":
                     raise Err("Your horse already has an active Shield.")
@@ -1757,6 +1796,8 @@ def api(path, d):
                 if kind not in ("shield",) and event.get("power") != "shield":
                     raise Err("That horse already has an active power.")
         event = dict(power=kind, horse=target, by=me["name"], shift=shift, start_frame=cur, end_frame=cur + duration)
+        if kind == "push":
+            event["hold"] = hold
         room.setdefault("power_events", []).append(event)
         powers[kind] -= 1
         apply_power_events(room)
