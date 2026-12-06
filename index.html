@@ -109,6 +109,8 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 #view{position:relative;overflow:hidden;border:1px solid #0004;border-radius:10px;background:#3b7a3b;height:728px;margin:8px 0;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}#view.is-panning{cursor:grabbing}#view img{-webkit-user-drag:none;user-select:none}
 #raceStage{position:relative;width:100%;height:728px}
 .look-guest .host-look{display:none!important}
+.block-ask{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:200;background:#fffdf6;border:2px solid #1f7a4a;border-radius:14px;padding:14px 18px;box-shadow:0 10px 40px #0005;max-width:min(92vw,520px);font-size:15px;line-height:1.5}
+.block-ask .row{margin-top:10px;gap:8px}
 .trackmap-box{flex-basis:100%;width:100%;margin:6px 0}.trackmap{width:100%;max-width:640px;height:auto;border-radius:12px;display:block;border:1px solid #0003}
 .tmap-view{position:absolute;inset:0;z-index:40;background:radial-gradient(ellipse at center,#0b1a0b 0,#000 80%);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .tmap-view[hidden]{display:none}
@@ -304,7 +306,16 @@ async function tick(){
 }
 async function act(path,extra){try{S=await call(path,Object.assign({},session,extra||{}));err=""}catch(e){err=e.message}draw()}
 function setDistance(){horseSearchLoaded=false;act("/api/settings",{distance:+$("#dist").value,ai:S.ai})}
-async function rollRandomDistance(){const distance=5+Math.floor(Math.random()*20);horseSearchLoaded=false;await act("/api/settings",{distance,ai:S.ai});if(S?.distance===distance)showRoomToast(`🎲 Random race distance: ${distance} furlongs`)}
+async function rollRandomDistance(){const distance=5+Math.floor(Math.random()*20);horseSearchLoaded=false;await act("/api/settings",{distance,ai:S.ai,use_default_power_counts:true});if(S?.distance===distance){showRoomToast(`🎲 Random race distance: ${distance} furlongs`);askBlockOnOff()}}
+// after a random distance the powers go back to that distance's standard counts; the host says whether Block is on,
+// and everybody in the room gets a message with the distance and the counts
+function askBlockOnOff(){if(!S?.host)return;$("#blockAsk")?.remove();const p=S.power_limits||{},stdBlock=(S.default_power_limits||{}).block??p.block;
+  document.body.insertAdjacentHTML("beforeend",`<div id="blockAsk" class="block-ask" role="dialog" aria-label="Block on or off"><b>🎲 ${S.distance} furlongs</b> · standard powers for this distance: ${p.whip} Whip${p.whip===1?"":"s"}, ${p.spur} Spur${p.spur===1?"":"s"}, ${stdBlock} Block${stdBlock===1?"":"s"}.<br>Block in this race?
+    <div class="row"><button onclick="answerBlock(true)">🛡️ Block on (${stdBlock})</button><button class="sec" onclick="answerBlock(false)">🚫 Block off</button></div></div>`)}
+async function answerBlock(on){$("#blockAsk")?.remove();if(!S?.host)return;const p={...(S.power_limits||{})},std=(S.default_power_limits||{}).block??p.block;p.block=on?std:0;
+  try{S=await call("/api/settings",{...session,distance:S.distance,ai:S.ai,power_counts:{whip:p.whip,spur:p.spur,block:p.block,shield:p.shield||0}});err=""}catch(e){err=e.message}
+  try{const q=S.power_limits||p;S=await call("/api/chat",{...session,message:`🎲 Race set: ${S.distance} furlongs · ${q.whip} Whip${q.whip===1?"":"s"} · ${q.spur} Spur${q.spur===1?"":"s"} · ${q.block?q.block+" Block"+(q.block===1?"":"s"):"Block off"}`})}catch(e){}
+  draw()}
 function setAi(){act("/api/settings",{distance:S.distance,ai:+$("#ai").value})}
 async function setAiCategories(){if(!S?.host)return;const before=Number(S.ai)||0,categories=[...document.querySelectorAll(".ai-category:checked")].map(x=>x.value);await act("/api/settings",{distance:S.distance,ai:+($("#ai")?.value??S.ai),ai_categories:categories});if(!err&&Number(S?.ai)<before)showRoomToast(`AI count adjusted to ${S.ai}; that many unique horses match the selected category at ${S.distance}f.`)}
 function setAllAiCategories(checked){if(checked)document.querySelectorAll(".ai-category").forEach(x=>{x.checked=false});setAiCategories()}
@@ -443,18 +454,18 @@ const RANDOM_PICKS=[["distance","📏 Distance"],["ai","🤖 AI horses"],["track
 // players who are not the host see what the host chose, in one short card, instead of every setting greyed out
 function raceSummaryMarkup(){const tr=S.track==="random"?"🎲 Random track":(TRACK_LOOKS[S.track]?.name||"Classic"),gr=S.ground==="random"?"🎲 Ground that suits the track":(RACE_GROUNDS[S.ground]?.name||"Firm"),
     wx=S.weather==="random"?"🎲 Random weather":RACE_WEATHERS[S.weather]?`${RACE_WEATHERS[S.weather].icon} ${RACE_WEATHERS[S.weather].name}`:"🌱 Weather that suits the ground";
-  return `<div class="card race-summary"><h2>This race</h2><p>📏 <b>${S.distance} furlongs</b> · 🤖 <b>${S.ai} AI horse${S.ai===1?"":"s"}</b> · 🏟️ <b>${esc(tr)}</b> · 🌱 <b>${esc(gr)}</b> · <b>${esc(wx)}</b></p><p class="mut">The host chooses these. Set up your horse and training below.</p>${trackMapMarkup()}<label>Race appearance (this device) <select onchange="setAppearance(this.value)"><option value="current" ${APPEARANCE==="current"?"selected":""}>Current view</option><option value="stableking" ${APPEARANCE==="stableking"?"selected":""}>Full-width StableKing-style view</option></select></label></div>`}
+  return `<div class="card race-summary"><h2>This race</h2><p>📏 <b>${S.distance} furlongs</b> · 🤖 <b>${S.ai} AI horse${S.ai===1?"":"s"}</b> · 🏟️ <b>${esc(tr)}</b> · 🌱 <b>${esc(gr)}</b> · <b>${esc(wx)}</b></p>${(()=>{const p=S.power_limits||{};return `<p>⚡ Powers: <b>${p.whip??"–"} Whip${p.whip===1?"":"s"}</b> · <b>${p.spur??"–"} Spur${p.spur===1?"":"s"}</b> · <b>${p.block?p.block+" Block"+(p.block===1?"":"s"):"Block off"}</b>${p.shield?" · <b>Shield on</b>":""}</p>`})()}<p class="mut">The host chooses these. Set up your horse and training below.</p>${trackMapMarkup()}<label>Race appearance (this device) <select onchange="setAppearance(this.value)"><option value="current" ${APPEARANCE==="current"?"selected":""}>Current view</option><option value="stableking" ${APPEARANCE==="stableking"?"selected":""}>Full-width StableKing-style view</option></select></label></div>`}
 function randomPicks(){try{const v=JSON.parse(localStorage.getItem(RANDOM_PICK_STORE)||"null");if(Array.isArray(v))return v}catch(e){}return RANDOM_PICKS.map(p=>p[0])}
 function setRandomPick(k,on){const v=new Set(randomPicks());on?v.add(k):v.delete(k);try{localStorage.setItem(RANDOM_PICK_STORE,JSON.stringify([...v]))}catch(e){}}
 function randomPicksMarkup(){const on=randomPicks();return `<div class="random-picks"><strong>🎲 Make it random</strong> <span class="mut">tick what to shuffle; the rest stays as it is</span><div class="row">${RANDOM_PICKS.map(([k,l])=>`<label class="ai-power-option"><input type="checkbox" ${on.includes(k)?"checked":""} ${S.host?"":"disabled"} onchange="setRandomPick('${k}',this.checked)"> ${l}</label>`).join("")}<button type="button" onclick="makeEverythingRandom()" ${S.host?"":"disabled"}>🎲 Make it random</button></div></div>`}
 async function makeEverythingRandom(){if(!S?.host)return;const on=randomPicks(),pick=a=>a[Math.floor(Math.random()*a.length)],d={distance:S.distance,ai:S.ai},said=[];
-  if(on.includes("distance")){d.distance=5+Math.floor(Math.random()*20);horseSearchLoaded=false;said.push(`${d.distance}f`)}
+  if(on.includes("distance")){d.distance=5+Math.floor(Math.random()*20);d.use_default_power_counts=true;horseSearchLoaded=false;said.push(`${d.distance}f`)}
   if(on.includes("ai")){const min=S.solo_mode?1:0,max=Math.max(min,Number(S.max_ai)||min);d.ai=min+Math.floor(Math.random()*(max-min+1));said.push(`${d.ai} AI`)}
   if(on.includes("track")){d.track=pick(Object.keys(TRACK_LOOKS));said.push(TRACK_LOOKS[d.track].name)}
   if(on.includes("weather")){d.weather=pick(Object.keys(RACE_WEATHERS));said.push(RACE_WEATHERS[d.weather].icon+" "+RACE_WEATHERS[d.weather].name)}
   if(on.includes("ground")){d.ground="random";said.push("ground that suits the track")}
   if(!said.length){showRoomToast("Tick at least one thing to make random.");return}
-  await act("/api/settings",d);if(!err)showRoomToast("🎲 "+said.join(" · "))}
+  await act("/api/settings",d);if(!err){showRoomToast("🎲 "+said.join(" · "));if(d.use_default_power_counts)askBlockOnOff()}}
 function setRaceWeather(){act("/api/settings",{distance:S.distance,ai:+($("#ai")?.value??S.ai),weather:$("#raceWeather").value})}
 let RAIN_TILES=null;
 function rainTiles(){if(RAIN_TILES)return RAIN_TILES;const mk=(size,n,len,alpha,wid)=>{const c=document.createElement("canvas");c.width=c.height=size;const g=c.getContext("2d");g.lineCap="round";
