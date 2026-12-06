@@ -142,6 +142,19 @@ def bend_finish(track, distance):
     return best[1] if best else b["finish"]
 
 
+def bend_distances(track):
+    """Distances (5-24 furlongs) at which the course allows a straight first furlong AND straight last 2 furlongs."""
+    b = BEND_TRACKS[track]
+    out = []
+    for D in range(5, 25):
+        bb = dict(b, finish=bend_finish(track, D))
+        starts = [bend_on_turn(bb, D, k) for k in range(RACE_FPS)]
+        ends = [bend_on_turn(bb, D, D * RACE_FPS - 1 - k) for k in range(2 * RACE_FPS)]
+        if not any(starts) and not any(ends):
+            out.append(D)
+    return out
+
+
 def bend_info(track, distance):
     b = BEND_TRACKS.get(track)
     return dict(track=track, lap=b["lap"], finish=bend_finish(track, distance), turns=[list(t) for t in b["turns"]]) if b else None
@@ -774,7 +787,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_tracks=sorted(BEND_TRACKS), bend_finish=(bend_finish(room.get("track"), room["distance"]) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_tracks=sorted(BEND_TRACKS), bend_distances=(bend_distances(room.get("track")) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"]) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1227,6 +1240,16 @@ def api(path, d):
         ai = int(d.get("ai", room["ai"]))
         if not 5 <= D <= 24:
             raise Err("Distance must be 5 to 24 furlongs.")
+        # Track bend mode only offers the distances where the start and the finish are both smooth on this course
+        bend_note = None
+        eff_track = d.get("track", room.get("track"))
+        eff_bend = bool(d["bend_mode"]) if "bend_mode" in d else bool(room.get("bend_mode"))
+        if eff_bend and eff_track in BEND_TRACKS:
+            allowed = bend_distances(eff_track)
+            if D not in allowed:
+                new_D = min(allowed, key=lambda x: (abs(x - D), -x))
+                bend_note = "↪ Track bend mode: %d furlongs does not fit this course's straights (the start and the finish must be smooth), so the distance is now %d furlongs. Allowed: %s." % (D, new_D, ", ".join(str(x) for x in allowed))
+                D = new_D
         categories = clean_ai_categories(d.get("ai_categories", room.get("ai_categories", [])))
         if categories is None:
             raise Err("Choose valid AI race categories.")
@@ -1282,6 +1305,8 @@ def api(path, d):
                 add_room_message(room, "Room", ("↪ Track bend mode is ON: on the turns every horse's rank gets worse by its start lane minus 1 (lane 1 = rail), in proportion to how much of the furlong is a turn. Only tracks with a known shape take part (Bluegrass Downs so far)."
                                                  if want_bend else "↪ Track bend mode is OFF: the race uses the normal rules."), "system")
         room["distance"], room["ai"] = D, ai
+        if bend_note:
+            add_room_message(room, "Room", bend_note, "system")
         room["ai_categories"] = categories
         if category_changed:
             room["ai_field"] = None

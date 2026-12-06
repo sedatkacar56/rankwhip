@@ -311,7 +311,10 @@ async function tick(){
 }
 async function act(path,extra){try{S=await call(path,Object.assign({},session,extra||{}));err=""}catch(e){err=e.message}draw()}
 function setDistance(){horseSearchLoaded=false;act("/api/settings",{distance:+$("#dist").value,ai:S.ai})}
-async function rollRandomDistance(){const distance=5+Math.floor(Math.random()*20);horseSearchLoaded=false;await act("/api/settings",{distance,ai:S.ai,use_default_power_counts:true});if(S?.distance===distance){showRoomToast(`🎲 Random race distance: ${distance} furlongs`);askBlockOnOff()}}
+// Track bend mode: only the distances whose start and finish are both smooth on this course
+function bendDistances(){return S?.bend_mode&&S.bend_distances?.length?S.bend_distances:null}
+function randomDistance(){const a=bendDistances();return a?a[Math.floor(Math.random()*a.length)]:5+Math.floor(Math.random()*20)}
+async function rollRandomDistance(){const distance=randomDistance();horseSearchLoaded=false;await act("/api/settings",{distance,ai:S.ai,use_default_power_counts:true});if(S?.distance===distance){showRoomToast(`🎲 Random race distance: ${distance} furlongs`);askBlockOnOff()}}
 // after a random distance the powers go back to that distance's standard counts; the host says whether Block is on,
 // and everybody in the room gets a message with the distance and the counts
 function askBlockOnOff(){if(!S?.host)return;$("#blockAsk")?.remove();const p=S.power_limits||{},stdBlock=(S.default_power_limits||{}).block??p.block;
@@ -468,7 +471,7 @@ function randomPicks(){try{const v=JSON.parse(localStorage.getItem(RANDOM_PICK_S
 function setRandomPick(k,on){const v=new Set(randomPicks());on?v.add(k):v.delete(k);try{localStorage.setItem(RANDOM_PICK_STORE,JSON.stringify([...v]))}catch(e){}}
 function randomPicksMarkup(){const on=randomPicks();return `<div class="random-picks"><strong>🎲 Make it random</strong> <span class="mut">tick what to shuffle; the rest stays as it is</span><div class="row">${RANDOM_PICKS.map(([k,l])=>`<label class="ai-power-option"><input type="checkbox" ${on.includes(k)?"checked":""} ${S.host?"":"disabled"} onchange="setRandomPick('${k}',this.checked)"> ${l}</label>`).join("")}<label title="A random AI count never makes the race bigger than this (players + AI)">Most horses <input id="randomMax" type="number" min="2" max="24" step="1" value="${randomMaxHorses()}" style="width:64px" ${S.host?"":"disabled"} onchange="setRandomMaxHorses(this.value)"></label><button type="button" onclick="makeEverythingRandom()" ${S.host?"":"disabled"}>🎲 Make it random</button></div></div>`}
 async function makeEverythingRandom(){if(!S?.host)return;const on=randomPicks(),pick=a=>a[Math.floor(Math.random()*a.length)],d={distance:S.distance,ai:S.ai},said=[];
-  if(on.includes("distance")){d.distance=5+Math.floor(Math.random()*20);d.use_default_power_counts=true;horseSearchLoaded=false;said.push(`${d.distance}f`)}
+  if(on.includes("distance")){d.distance=randomDistance();d.use_default_power_counts=true;horseSearchLoaded=false;said.push(`${d.distance}f`)}
   if(on.includes("ai")){const [min,max]=randomAiRange();d.ai=min+Math.floor(Math.random()*(max-min+1));said.push(`${d.ai} AI`)}
   if(on.includes("track")){d.track=pick(Object.keys(TRACK_LOOKS));said.push(TRACK_LOOKS[d.track].name)}
   if(on.includes("weather")){d.weather=pick(Object.keys(RACE_WEATHERS));said.push(RACE_WEATHERS[d.weather].icon+" "+RACE_WEATHERS[d.weather].name)}
@@ -1507,8 +1510,8 @@ function draw(){
     h+=roomChatMarkup();
     if(!S.solo_mode&&S.points_enabled)h+=pointStandingsMarkup();
     if(!S.host)h+=raceSummaryMarkup();else h+=`<div class="card"><h2>Race settings</h2>${randomPicksMarkup()}<div class="row">
-      <label>Distance <select id="dist" onchange="setDistance()" ${S.host?"":"disabled"}>${[...Array(20)].map((_,i)=>`<option value="${i+5}" ${i+5===D?"selected":""}>${i+5} furlongs</option>`).join("")}</select></label>
-      <button class="sec" type="button" onclick="rollRandomDistance()" ${S.host?"":"disabled"}>🎲 Decide random distance (5–24f)</button>
+      <label>Distance <select id="dist" onchange="setDistance()" ${S.host?"":"disabled"}>${(bendDistances()||[...Array(20)].map((_,i)=>i+5)).map(n=>`<option value="${n}" ${n===D?"selected":""}>${n} furlongs</option>`).join("")}</select></label>
+      <button class="sec" type="button" onclick="rollRandomDistance()" ${S.host?"":"disabled"}>🎲 Decide random distance (${bendDistances()?"bend mode: "+bendDistances().join(", ")+"f":"5–24f"})</button>
       <label>${S.solo_mode?"AI opponents this level":"AI horses"} <select id="ai" onchange="setAi()" ${S.host?"":"disabled"}>${[...Array(S.max_ai+1)].map((_,i)=>`<option ${S.solo_mode&&i===0?"disabled hidden":""} ${i===S.ai?"selected":""}>${i}</option>`).join("")}</select></label>
       <button class="sec" type="button" onclick="rollRandomAiCount()" ${S.host?"":"disabled"}>🎲 Decide random AI count</button>
       <label>Race appearance (this device) <select onchange="setAppearance(this.value)"><option value="current" ${APPEARANCE==="current"?"selected":""}>Current view</option><option value="stableking" ${APPEARANCE==="stableking"?"selected":""}>Full-width StableKing-style view</option></select></label></div>
