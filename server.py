@@ -789,6 +789,23 @@ def add_room_message(room, name, text, kind="message"):
     room["chat"] = room["chat"][-80:]
 
 
+def announce_powers(room, before):
+    """Tell everyone in the room the race distance and power counts when they change. Changes made close together
+    (a random distance and then Block on/off) update one message instead of adding many."""
+    after = (room["distance"], room_power_counts(room))
+    if after == before:
+        return
+    c = after[1]
+    plural = lambda n, w: f"{n} {w}{'' if n == 1 else 's'}"
+    text = (f"⚡ Race set: {after[0]} furlongs · {plural(c['whip'], 'Whip')} · {plural(c['spur'], 'Spur')} · "
+            + (plural(c['block'], 'Block') if c["block"] else "Block off") + (" · Shield on" if c.get("shield") else ""))
+    chat = room.setdefault("chat", [])
+    if chat and chat[-1].get("kind") == "powers" and time.time() - chat[-1].get("at", 0) < 90:
+        chat[-1]["text"], chat[-1]["at"] = text, int(time.time())
+    else:
+        add_room_message(room, "Room", text, "powers")
+
+
 def clean_room_message(value, limit=240):
     return " ".join(str(value or "").split()).strip()[:limit]
 
@@ -1147,6 +1164,7 @@ def api(path, d):
             raise Err("Only the host can change the race.")
         if room["phase"] != "lobby":
             raise Err("The race is already finished. Press Next round first.")
+        powers_before = (room["distance"], room_power_counts(room))
         D = int(d.get("distance", room["distance"]))
         ai = int(d.get("ai", room["ai"]))
         if not 5 <= D <= 24:
@@ -1264,6 +1282,7 @@ def api(path, d):
                 except (TypeError, ValueError):
                     continue
             room["power_effects"] = clean_power_effects(values, room.get("power_effects", DEFAULT_POWER_EFFECTS))
+        announce_powers(room, powers_before)
         return room_state(room, me["token"])
     if path == "/api/player-options":
         if room["phase"] != "lobby": raise Err("Player choices lock when the race starts.")
