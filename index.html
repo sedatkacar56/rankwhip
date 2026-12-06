@@ -1251,6 +1251,9 @@ function ride9Poses(pct=100){if(RIDE9_POSES[pct])return RIDE9_POSES[pct];RIDE9_P
 // The whip jockey (assets/backgrounds/jockey-whip-9-frames.png): nine poses of one whip hit, rising out of the crouch and back.
 // The picture is small and its jockeys are not on a grid, so every pose is cut out, scaled to the riding jockey's size and set on
 // the same heel and ground line in a 600x720 cell (with room above for the raised whip). The colouring then works as for the riding strip.
+// the whip lasts 27 columns: the horse runs three normal strides (its 9 gallop frames, repeated) while the jockey goes through his nine poses slowly,
+// holding the standing, whip-raised poses longer so the hit can be seen
+const WHIP_SEQ=[0,0,1,1,1,2,2,2,2,2,2,3,3,3,3,4,4,4,5,5,5,6,6,7,7,8,8];
 const WHIP9={src:"assets/backgrounds/jockey-whip-9-frames.png?v=1",cell:[600,720],heel:[240,685],k:2.55,n:9};
 let WHIP9_POSES={};
 function whipNormalize(im){const W=im.width,H=im.height,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);const d=g.getImageData(0,0,W,H).data,on=new Uint8Array(W);
@@ -1276,7 +1279,7 @@ function whipPoses(pct=100){if(WHIP9_POSES[pct])return WHIP9_POSES[pct];WHIP9_PO
       out.push({w,h,d,ty,silk:{part,box,mid,src:d},x:RIDE9.at[0]-WHIP9.heel[0]*s,y:RIDE9.at[1]-WHIP9.heel[1]*s})}
     return out});WHIP9_POSES[pct].catch(()=>{delete WHIP9_POSES[pct]});return WHIP9_POSES[pct]}
 function realSprite(number,silks,coat,look="real",whip=false){const key=look+"|"+number+"|"+JSON.stringify(silks)+"|"+JSON.stringify(coat)+"|"+jockeyPct()+"|"+jockeyStyle()+"|"+jockeyMove()+(whip?"|whip":"");if(REAL_SPRITES.has(key))return REAL_SPRITES.get(key);
-  const p=(async()=>{const M=await realMaster(look),top=(REAL_GEO[look]||{}).top||0,sheet=document.createElement("canvas");sheet.width=REAL_W*REAL_FRAMES;sheet.height=REAL_H+top;const ctx=sheet.getContext("2d"),[clothHex,numHex]=REAL_CLOTHS[(number-1)%REAL_CLOTHS.length],cc=[1,3,5].map(i=>parseInt(clothHex.slice(i,i+2),16));
+  const p=(async()=>{const M=await realMaster(look),top=(REAL_GEO[look]||{}).top||0,sheet=document.createElement("canvas");const NF=whip?WHIP_SEQ.length:REAL_FRAMES;sheet.width=REAL_W*NF;sheet.height=REAL_H+top;const ctx=sheet.getContext("2d"),[clothHex,numHex]=REAL_CLOTHS[(number-1)%REAL_CLOTHS.length],cc=[1,3,5].map(i=>parseInt(clothHex.slice(i,i+2),16));
     // like the classic GIF, one jockey picture rides in every frame (frame 1's), so he never changes shape
     const G=REAL_GEO[look]||{},hold=t=>(G.hold||[])[t]||[0,0];let J0=null;
     let RP9=null,J9=[],pad=0,P9=null;if(G.hold&&!LAY.oldJockey)try{P9=whip?await whipPoses(jockeyPct()):jockeyStyle()==="classic"?await classicRidePoses(jockeyPct()):await ride9Poses(jockeyPct());RP9=P9.map(P=>{const d=new Uint8ClampedArray(P.d);paintJockeySilks(d,P.w,P.silk,silks);const cv=document.createElement("canvas");cv.width=P.w;cv.height=P.h;cv.getContext("2d").putImageData(new ImageData(d,P.w,P.h),0,0);return {...P,d,cv}})
@@ -1289,7 +1292,7 @@ function realSprite(number,silks,coat,look="real",whip=false){const key=look+"|"
       // which jockey frame rides each horse frame: the shift that best lines up this horse's head heights with the classic horse's
       if(RP9){const cn=P9.nose||RIDE9.classicNose,cl=Math.min(...cn),ch=Math.max(...cn),hn=cn.map(v=>(v-cl)/(ch-cl)),rn=ny.map(y=>hi>lo?(y-lo)/(hi-lo):0);let best=0,bs=1e9;
         for(let k=0;k<9;k++){let e=0;for(let t=0;t<9;t++)e+=(rn[t]-hn[(t+k)%9])**2;if(e<bs){bs=e;best=k}}J9=ny.map((_,t)=>whip?t:(t+best)%9)}}catch(e){RP=null}
-    for(let t=0;t<REAL_FRAMES;t++){const F=M[t],px=new Uint8ClampedArray(F.src);paintHorseCoat(px,REAL_W,F.coat,coat);paintJockeySilks(px,REAL_W,F.silk,silks);
+    for(let tt=0;tt<NF;tt++){const t=tt%REAL_FRAMES,jt=whip?WHIP_SEQ[tt]:t,F=M[t],px=new Uint8ClampedArray(F.src);paintHorseCoat(px,REAL_W,F.coat,coat);paintJockeySilks(px,REAL_W,F.silk,silks);
       // the arm gets a thin dark edge where it lies over the jacket or the breeches, as in the classic picture, so it reads as an arm
       // even when sleeves and jacket share a pattern or the sleeves are as white as the breeches
       {const P=F.silk.part,W=REAL_W,ed=[];for(let i=W;i<P.length-W;i++){if(P[i]!==2||px[i*4+3]<128)continue;const a=P[i-1],b=P[i+1],c=P[i-W],d=P[i+W];if(a===1||a===3||b===1||b===3||c===1||c===3||d===1||d===3)ed.push(i)}
@@ -1330,22 +1333,22 @@ function realSprite(number,silks,coat,look="real",whip=false){const key=look+"|"
           const c=tp.slice();for(let pass=0;pass<14;pass++)for(let i=6;i<c.length-6;i++)c[i]=Math.min(c[i],(c[i-6]+c[i+6])/2+1);
           for(let i=6;i<c.length-6;i++){const x=X0+i,y0=Math.round(c[i]),y1=tp[i];if(y1>=110||y1-y0<2)continue;const b=((y1+2)*REAL_W+x)*4;
             for(let y=y0;y<y1;y++){const q=(y*REAL_W+x)*4;px[q]=px[b];px[q+1]=px[b+1];px[q+2]=px[b+2];px[q+3]=255}}}
-        if(RP){const [hx,hy]=hold(t),P0=RP[0],jy=RP9?0:-Math.round(RIDE.rise*(1-(BEND[t]||0))),P=RP9?RP9[J9[t]]:{...P0,d:rideArm(P0,1-(BEND[t]||0),jy)},ox=Math.round(P.x)-hx,oy=Math.round(P.y)-hy+jy;
+        if(RP){const [hx,hy]=hold(t),P0=RP[0],jy=RP9?0:-Math.round(RIDE.rise*(1-(BEND[t]||0))),P=RP9?RP9[whip?jt:J9[t]]:{...P0,d:rideArm(P0,1-(BEND[t]||0),jy)},ox=Math.round(P.x)-hx,oy=Math.round(P.y)-hy+jy;
           if(!RP9)for(let y=0;y<P.h;y++)for(let x=0;x<P.w;x++){const k=(y*P.w+x)*4,a=P.d[k+3];if(!a)continue;const X=ox+x,Y=oy+y;if(X<0||X>=REAL_W||Y<0||Y>=REAL_H)continue;const q=(Y*REAL_W+X)*4,A=a/255,B=px[q+3]/255,o=A+B*(1-A);
             for(let j=0;j<3;j++)px[q+j]=(P.d[k+j]*A+px[q+j]*B*(1-A))/o;px[q+3]=o*255}}
         if(!RP)for(let pass=0;pass<2;pass++)for(let y=1;y<70;y++)for(let x=150;x<330;x++){const q=(y*REAL_W+x)*4;if(px[q+3]>120)continue;
           const nb=[q-4,q+4,q-REAL_W*4,q+REAL_W*4].filter(n=>px[n+3]>200);if(nb.length<3)continue;
           for(let j=0;j<3;j++)px[q+j]=nb.reduce((a,n)=>a+px[n+j],0)/nb.length;px[q+3]=255;wrote[q>>2]=1}
         if(!J0&&G.hold){J0=[];for(let j=0;j<wrote.length;j++)if(wrote[j]||(px[j*4+3]>0&&inR(j%REAL_W,(j-j%REAL_W)/REAL_W)))J0.push([j,px[j*4],px[j*4+1],px[j*4+2],px[j*4+3]])}}
-      const bob=(REAL_FRAME_BOB[t]||0)+top+pad;if(F.topStrip)ctx.putImageData(F.topStrip,t*REAL_W,pad);{const [hx,hy]=(REAL_GEO[look]?.hold||[])[t]||[0,0],by=bob+hy;ctx.putImageData(new ImageData(px,REAL_W,REAL_H),t*REAL_W+hx,by,Math.max(0,-hx),Math.max(0,top+pad-by),REAL_W-Math.abs(hx),REAL_H-Math.abs(by-top-pad))}
-      const b=F.clothBox;if(b){const hgt=b.y1-b.y0,size=Math.round(hgt*.56);ctx.save();ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign="center";ctx.fillStyle=numHex;const [nx,ny]=hold(t);ctx.fillText(String(number),t*REAL_W+nx+b.x0+(b.x1-b.x0)*.36,b.y0+hgt*.8+bob+ny);ctx.restore()}
+      const bob=(REAL_FRAME_BOB[t]||0)+top+pad;if(F.topStrip)ctx.putImageData(F.topStrip,tt*REAL_W,pad);{const [hx,hy]=(REAL_GEO[look]?.hold||[])[t]||[0,0],by=bob+hy;ctx.putImageData(new ImageData(px,REAL_W,REAL_H),tt*REAL_W+hx,by,Math.max(0,-hx),Math.max(0,top+pad-by),REAL_W-Math.abs(hx),REAL_H-Math.abs(by-top-pad))}
+      const b=F.clothBox;if(b){const hgt=b.y1-b.y0,size=Math.round(hgt*.56);ctx.save();ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign="center";ctx.fillStyle=numHex;const [nx,ny]=hold(t);ctx.fillText(String(number),tt*REAL_W+nx+b.x0+(b.x1-b.x0)*.36,b.y0+hgt*.8+bob+ny);ctx.restore()}
       // the 9-frame jockey goes on last, over the saddle cloth, and may reach into the room on top
       // the jockeys' drawings rise and fall at the head (new 11 px, classic 18 px) while the saddle stays still: they keep that rhythm, but only about a third of it
-      if(RP9&&F.drop){const still=jockeyMove()==="still",cls=jockeyStyle()==="classic",at=Q=>still?[Q.x,Q.y]:[Q.bx??Q.x,Q.by??Q.y],P=RP9[J9[t]],[px0,py0]=at(P),
-        calm=whip?1:still?(cls?1:.12):(cls?.3:.35),hd=RP9.map(Q=>at(Q)[1]+Q.ty),mean=hd.reduce((a,b)=>a+b,0)/hd.length,dy=(mean+(py0+P.ty-mean)*calm)-(py0+P.ty);ctx.drawImage(P.cv,t*REAL_W+Math.round(px0),bob+Math.round(py0+dy))}
+      if(RP9&&F.drop){const still=jockeyMove()==="still",cls=jockeyStyle()==="classic",at=Q=>still?[Q.x,Q.y]:[Q.bx??Q.x,Q.by??Q.y],P=RP9[whip?jt:J9[t]],[px0,py0]=at(P),
+        calm=whip?1:still?(cls?1:.12):(cls?.3:.35),hd=RP9.map(Q=>at(Q)[1]+Q.ty),mean=hd.reduce((a,b)=>a+b,0)/hd.length,dy=(mean+(py0+P.ty-mean)*calm)-(py0+P.ty);ctx.drawImage(P.cv,tt*REAL_W+Math.round(px0),bob+Math.round(py0+dy))}
       if(t%3===2)await new Promise(r=>setTimeout(r,0))}
     const url=await new Promise((res,rej)=>sheet.toBlob(b=>b?res(URL.createObjectURL(b)):rej(new Error("Could not build the horse picture")),"image/png"));
-    return {url,frames:REAL_FRAMES,ms:REAL_MS,anim:realAnimation(REAL_MS),w:REAL_W,h:REAL_H+top+pad,top:top+pad,sheet}})();
+    return {url,frames:NF,ms:Math.round(REAL_MS*NF/REAL_FRAMES),anim:whip?null:realAnimation(REAL_MS),w:REAL_W,h:REAL_H+top+pad,top:top+pad,sheet}})();
   p.catch(()=>REAL_SPRITES.delete(key));REAL_SPRITES.set(key,p);return p}
 function jockeyStyle(){const h=hostLook();return (h?h.jockey:LAY.jockeyStyle)==="classic"?"classic":"new"}
 function setJockeyStyle(v){LAY.jockeyStyle=v==="classic"?"classic":"new";lsSet("frLay2",LAY);syncRoomLook();document.querySelectorAll(".horse-look-picker img[data-real]").forEach(i=>delete i.dataset.real);if(V)setHorseStyle(horseLook());if(typeof updateLookPreview==="function"&&$("#lookPreview"))updateLookPreview()}
@@ -1527,8 +1530,7 @@ function vPanels(){const v=V;if(!UI.rk||!v)return;const D=v.D,fin=v.raceOver,f=f
 function myHorse(){const m=S&&S.result&&S.result.horses.find(z=>!z.ai&&z.owner===S.you);return m?m.name:""}
 // Your own jockey hits once (one stride, about 0.6 s): he rises out of the crouch, whips, and settles back. Only for your own Whip and Spur presses.
 function playWhipAnim(){const v=V;if(!v||!realHorses())return;const i=v.hs.findIndex(h=>h.name===myHorse()),L=i>=0?$("#L"+i):null;if(!L||!L._whip||!L._calm)return;const box=L.querySelector(".hsprite"),el=box?.querySelector(".hsheet");if(!el)return;
-  clearTimeout(L._whipT);el.style.animation="none";void el.offsetWidth;showSheet(box,L._whip);L._whipT=setTimeout(()=>{if(V!==v)return;const e2=box.querySelector(".hsheet");if(!e2)return;e2.style.animation="none";void e2.offsetWidth;showSheet(box,L._calm)},Math.round(L._whip.ms*(e2ms(el)))) }
-function e2ms(el){return el._ms&&el._sprite?el._ms/el._sprite.ms:1}
+  clearTimeout(L._whipT);el.style.animation="none";void el.offsetWidth;showSheet(box,L._whip);L._whipT=setTimeout(()=>{if(V!==v)return;const e2=box.querySelector(".hsheet");if(!e2)return;e2.style.animation="none";void e2.offsetWidth;showSheet(box,L._calm)},L._whip.ms)}
 async function usePower(power){if(powerPendingKind||!V||S?.phase!=="done"||V.raceOver)return;const button=$("#pw"+power[0].toUpperCase()+power.slice(1));if(!button||button.disabled)return;powerPendingKind=power;powerStatusMessage="";updatePowerControls();try{const n=await call("/api/power",Object.assign({},session,{power}));S=n;err="";if(power==="whip"||power==="spur")playWhipAnim();if(V&&n.rc){applyRc(n.rc);syncRaceState(n)}}catch(e){powerStatusMessage=e.message;const m=e.message;setTimeout(()=>{if(powerStatusMessage===m){powerStatusMessage="";updatePowerControls()}},4000)}finally{powerPendingKind="";updatePowerControls()}}
 function powerPointerDown(event,power){if(event.pointerType!=="touch"&&event.pointerType!=="pen")return;event.preventDefault();powerPointerHandledAt=performance.now();usePower(power)}
 function powerClick(event,power){if(event.detail>0&&performance.now()-powerPointerHandledAt<1200)return;usePower(power)}
