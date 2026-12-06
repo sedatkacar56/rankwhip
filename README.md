@@ -14,6 +14,16 @@ Multiplayer training race with Whip, Spur, and Block. The host can use the defau
 Per furlong: higher number = better (rank 0), next = 1 point, ... Ties are random (equal speeds, no jockeys, no ground). Lowest total rank points wins; a tie for the win is decided at random and shown.
 AI horses use training estimates derived from race ranks. With `ai_category_pool.json`, the host can filter by Champion, Classic, Bronze, Silver, Gold, Cup, Knockout, or Unknown. Cup combines Mini Cup and named Cup races. The same horse may have separate records and training estimates for different races. If the category file is absent, the older unfiltered AI pool is used.
 
+## Future note: horse PR changes after a race
+Family Race currently has no persistent horse PR/rating, so this rule is not applied to its race results. If persistent horse PR is added later, update it from the horse's finishing place and the number of race entrants (`N`):
+- 1st: add `N` PR.
+- 2nd: add half of `N`, rounded up.
+- 3rd: add `N ÷ 5`, rounded to a whole number.
+- 4th: no change.
+- 5th or lower: subtract 1 PR.
+
+This is separate from the per-furlong rank-point calculation above. Do not use it to change race speed or the current finish order.
+
 ## Run on your computer
     python3 server.py
 Open http://localhost:8000 . Phones on the same wifi: http://<your-mac-ip>:8000 . No libraries needed (Python 3.9+).

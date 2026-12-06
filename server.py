@@ -816,6 +816,36 @@ def apply_power_events(room):
     update_race_points(room)
 
 
+PR_MAX = 200
+
+
+def pr_change(place, n):
+    """Performance Rating change for a place in a race of n horses: 1st +n, 2nd +n/2 (up), 3rd +n/5 (rounded), 4th 0, 5th or lower -1."""
+    if place == 1:
+        return n
+    if place == 2:
+        return -(-n // 2)
+    if place == 3:
+        return int(n / 5 + 0.5)
+    if place == 4:
+        return 0
+    return -1
+
+
+def pr_info(room):
+    """Each horse's PR before this race, its change and its PR after (capped 0 to 200); None when PR is off."""
+    result = room.get("result")
+    if not result or not room.get("pr_on") or room.get("solo_mode"):
+        return None
+    n, store, start = len(result["horses"]), room.get("pr", {}), int(room.get("pr_start", 65))
+    out = {}
+    for h in result["horses"]:
+        before = int(store.get(h["name"], start))
+        after = max(0, min(PR_MAX, before + pr_change(int(h["position"]), n)))
+        out[h["name"]] = dict(before=before, delta=after - before, after=after)
+    return out
+
+
 def update_race_points(room):
     """One game point per horse beaten; last place receives zero."""
     result = room.get("result")
@@ -1013,6 +1043,8 @@ def room_state(room, token):
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
+              pr_on=bool(room.get("pr_on", False)), pr_start=int(room.get("pr_start", 65)), pr=room.get("pr", {}) if room.get("pr_on") else {},
+              pr_race=pr_info(room) if room.get("phase") == "done" else None,
               point_scores=[dict(name=name, points=score) for name, score in sorted(room.get("scores", {}).items(), key=lambda x: (-x[1], x[0].casefold()))],
               host=bool(me and me["token"] == room["host"]), you=me["name"] if me else None,
               players=[dict(name=p["name"], horse=(" / ".join(h["name"] for h in p.get("solo_horses", [])) if room.get("solo_mode") else p["horse"]["name"] if p.get("horse") else "Choose a horse"), color=(p.get("solo_horses", [{}])[0].get("color", HORSE_COLORS[0]) if room.get("solo_mode") else p["horse"]["color"] if p.get("horse") else HORSE_COLORS[0]), silks=p.get("silks"), horse_colors=p.get("horse_colors", default_horse_colors()), horse_design=p.get("horse_design", 0), horse_coat=p.get("horse_coat"), ready=player_ready(room,p), host=p["token"] == room["host"]) for p in room["players"]],
@@ -1595,6 +1627,20 @@ def api(path, d):
             room["hide_ai_training"] = bool(d["hide_ai_training"])
         if "change_horses_on_replay" in d and not room.get("solo_mode"):
             room["change_horses_on_replay"] = bool(d["change_horses_on_replay"])
+        if "pr_on" in d and not room.get("solo_mode"):
+            want_pr = bool(d["pr_on"])
+            if want_pr != bool(room.get("pr_on")):
+                room["pr_on"] = want_pr
+                add_room_message(room, "Room", ("📈 PR (Performance Rating) is ON: after each race a horse's PR goes up by the field size for a win, half of it (rounded up) for 2nd, a fifth (rounded) for 3rd, nothing for 4th and down 1 for 5th or lower. Maximum 200."
+                                                 if want_pr else "📈 PR is OFF."), "system")
+        if "pr_start" in d:
+            try:
+                start_pr = int(d["pr_start"])
+            except (TypeError, ValueError):
+                raise Err("Starting PR must be a whole number from 0 to 200.")
+            if not 0 <= start_pr <= PR_MAX:
+                raise Err("Starting PR must be a whole number from 0 to 200.")
+            room["pr_start"] = start_pr
         if "points_enabled" in d and not room.get("solo_mode"):
             room["points_enabled"] = bool(d["points_enabled"])
             for player in room["players"]:
@@ -1899,6 +1945,9 @@ def api(path, d):
         if not host:
             raise Err("Only the host can start the next round.")
         R = room["result"]
+        info = pr_info(room)
+        if info:
+            room.setdefault("pr", {}).update({name: v["after"] for name, v in info.items()})
         if room.get("points_enabled"):
             for horse in R["horses"]:
                 if not horse["ai"]:
