@@ -1483,7 +1483,7 @@ function vRender(){const v=V,D=v.D,viewW=$("#view").clientWidth,vw=viewW/(v.stag
   {const show=LAY.gate!==false,closed=show&&v.frame<=0&&!v.raceOver,open=show&&!closed&&v.frame<=70,tops=v.hs.map((_,i)=>$("#L"+i).offsetTop+9),top=Math.min(...tops)-35*fz-4,bot=Math.max(...tops)+35*fz+4,h=bot-top;for(const [id,on] of [["GLO",open],["GLC",closed]]){const e=$("#"+id);if(e){e.style.display=on?"block":"none";if(on){e.style.height=h+"px";e.style.width=(h*.5)+"px";e.style.left=(sx+2)+"px";e.style.top=top+"px"}}}}
   const lf=Math.max(0,Math.min(D,v.frame/FPS)),fn=Math.min(D,Math.floor(lf)+1);updateFurlongBadge(fn-1);
   $("#skd").textContent=lf.toFixed(2)+" f";$("#skb").style.width=(lf>=D?100:(lf%1)*100)+"%";$("#skb2").style.width=(lf/D*100)+"%";
-  $("#vinfo").textContent=v.raceOver?"Race finished · "+D+"f":`Furlong ${fn} of ${D}${myHorse()?" · your horse: "+myHorse():""}`;
+  {const tg=target();$("#vinfo").textContent=v.raceOver?"Race finished · "+D+"f":tg<0&&v.rc&&v.rc.state==="play"?`Horses in the gate · opens in ${Math.ceil(-tg/(v.rc.fps*v.rc.speed))}…`:`Furlong ${fn} of ${D}${myHorse()?" · your horse: "+myHorse():""}`}
   if(v.frame>0&&!v.raceOver&&fn!==v.fnum){v.fnum=fn;const b=$("#fban");b.innerHTML=`<b>Furlong ${fn}</b><small>${fn===D?"last furlong!":(D-fn)+" to go"}</small>`;b.classList.remove("show");void b.offsetWidth;b.classList.add("show")}
   if(v.raceOver&&v.fnum!==-1){v.fnum=-1;const b=$("#fban");b.innerHTML="<b>Finish!"+(v.done?"":" standings locked")+"</b>";b.classList.remove("show");void b.offsetWidth;b.classList.add("show")}
   document.querySelectorAll("#trp [data-f]").forEach(e=>e.classList.toggle("hi",+e.dataset.f===fn-1&&!v.raceOver));

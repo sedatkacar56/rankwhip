@@ -106,6 +106,7 @@ MAX_AI = 23
 MAX_RUNNERS = 24
 MAX_BODY = 20000
 RACE_FPS = 50
+GATE_HOLD_SECONDS = 3.0   # the horses stand in the closed gate this long after the host presses start (the race clock starts negative)
 FURLONG_SECONDS = 6.0  # one furlong at 1x speed takes 6 s whatever the field size (was 100 + 5 x horses ms per frame)
 RACE_BASE = 51
 RACE_RUNON = 10
@@ -838,7 +839,7 @@ def advance_ai_powers(room, frame):
     """Let AI spend finite powers at spaced decision points during live play."""
     rc = room.get("rc")
     if (not room.get("ai_use_powers") or not rc or rc.get("state") != "play"
-            or rc.get("replaying") or not room.get("result")):
+            or rc.get("replaying") or not room.get("result") or frame < 0):
         return
     result = room["result"]
     distance = result["distance"]
@@ -1694,7 +1695,7 @@ def api(path, d):
         now = time.time()
         cur = frame_now(rc)
         if a == "go" and rc["state"] == "card":
-            rc.update(state="play", base_frame=0.0, base_t=now, replaying=False)
+            rc.update(state="play", base_frame=-GATE_HOLD_SECONDS * (RACE_FPS / FURLONG_SECONDS) * rc["speed"], base_t=now, replaying=False)
         elif a == "pause" and rc["state"] == "play":
             rc.update(state="pause", base_frame=cur)
         elif a == "resume" and rc["state"] == "pause":
@@ -1707,7 +1708,7 @@ def api(path, d):
         elif a == "skip" and rc["state"] != "card":
             rc.update(state="pause", base_frame=1e6)
         elif a == "replay":
-            rc.update(state="play", base_frame=0.0, base_t=now, replay=rc["replay"] + 1, replaying=True)
+            rc.update(state="play", base_frame=-GATE_HOLD_SECONDS * (RACE_FPS / FURLONG_SECONDS) * rc["speed"], base_t=now, replay=rc["replay"] + 1, replaying=True)
         return room_state(room, me["token"])
     if path == "/api/power":
         if room["phase"] != "done" or not room.get("rc"):
@@ -1724,6 +1725,8 @@ def api(path, d):
         if powers.get(kind, 0) <= 0:
             raise Err("You have no " + kind + " uses left.")
         cur = frame_now(rc)
+        if cur < 0:
+            raise Err("Wait for the gates to open.")
         finish = room["result"]["distance"] * RACE_FPS
         duration = min(room.get("shield_duration", 1) * RACE_FPS, finish - cur) if kind == "shield" else min(RACE_FPS, finish - cur)
         if duration <= 0:
@@ -1774,6 +1777,8 @@ def api(path, d):
             raise Err("Only a player's own horse can be steered.")
         direction = -1 if str(d.get("dir", "")).lower() in ("in", "-1") else 1
         cur = int(math.ceil(frame_now(rc)))
+        if cur < 0:
+            raise Err("Wait for the gates to open.")
         if cur >= room["result"]["distance"] * RACE_FPS:
             raise Err("The race has finished.")
         if not bend_simulate(room, cur, probe=(own_horse, direction))[3]:
