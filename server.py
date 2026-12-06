@@ -2105,6 +2105,11 @@ class H(BaseHTTPRequestHandler):
                 with open(fp, "rb") as f:
                     return self._send(200, f.read(), ct, "public, max-age=86400")
             return self._send(404, json.dumps(dict(error="Not found.")))
+        if u.path == "/manifest.webmanifest":
+            # lets a phone open the game from the Home Screen in full screen, sideways, with no browser bars
+            manifest = dict(name="Family Race", short_name="Family Race", start_url="/", display="fullscreen", orientation="landscape",
+                            background_color="#0f1a14", theme_color="#0f1a14")
+            return self._send(200, json.dumps(manifest), "application/manifest+json")
         if u.path == "/health":
             return self._send(200, "ok", "text/plain")
         if u.path in ("/api/state", "/api/horse-search", "/api/training-options"):
