@@ -1017,6 +1017,15 @@ const REAL_DESIGN_COATS=[{body:"bay",mane:"black",legs:"black",socks:"none",face
   {body:"bay",mane:"black",legs:"black",socks:"socks",face:"star"},{body:"dapple",mane:"silver",legs:"body",socks:"none",face:"none"},
   {body:"liver",mane:"brown",legs:"body",socks:"none",face:"blaze"},{body:"darkbay",mane:"black",legs:"black",socks:"stockings",face:"none"},
   {body:"chestnut",mane:"same",legs:"body",socks:"stockings",face:"blaze"},{body:"bay",mane:"black",legs:"black",socks:"none",face:"stripe"}];
+// horses with no chosen look (the AI horses) get one coat per starting lane: 24 coats that look clearly different,
+// ordered so lanes next to each other never share a colour family
+const C=(body,mane,legs,socks,face,pattern="none")=>({body,mane,legs,socks,face,pattern});
+const LANE_COATS=[C("bay","black","black","none","none"),C("grey","silver","body","none","none"),C("chestnut","same","body","socks","blaze"),C("black","black","body","none","none"),
+  C("palomino","flaxen","body","none","stripe"),C("dapple","silver","body","none","none"),C("darkbay","black","black","stockings","star"),C("bay","black","black","none","none","leopard"),
+  C("buckskin","black","black","none","none"),C("chestnut","same","body","none","blaze","tobiano"),C("cremello","same","body","none","none"),C("liver","flaxen","body","socks","stripe"),
+  C("blueroan","black","black","none","none"),C("bay","black","black","stockings","blaze","overo"),C("champagne","flaxen","body","none","none"),C("fleabitten","silver","body","none","none"),
+  C("redroan","same","body","none","star"),C("black","black","body","none","none","blanket"),C("dun","black","black","none","none"),C("chestnut","flaxen","body","none","blaze","sabino"),
+  C("sealbrown","black","black","socks","none"),C("rosegrey","silver","body","none","none"),C("bayroan","black","black","none","star"),C("black","black","body","none","star","tobiano")];
 const REAL_LANE_SILKS=[{jacket:1,sleeves:16,trousers:16,cap:1},{jacket:11,sleeves:11,trousers:16,cap:21,jacket_pattern:2,jacket_second:21},
   {jacket:5,sleeves:16,trousers:16,cap:5,jacket_pattern:7,jacket_second:16},{jacket:3,sleeves:17,trousers:16,cap:17},
   {jacket:12,sleeves:12,trousers:16,cap:16,jacket_pattern:8,jacket_second:16},{jacket:2,sleeves:11,trousers:16,cap:2},
@@ -1281,7 +1290,7 @@ function setSheetPicture(el,sp){el.style.backgroundImage=`url("${sp.url}")`;cons
 function showSheet(box,sp){if(!box)return;let el=box.querySelector(".hsheet");if(!el){el=document.createElement("div");el.className="hsheet";el.setAttribute("aria-hidden","true");box.appendChild(el);}setSheetPicture(el,sp);el.style.backgroundSize=`${sp.frames*100}% 100%`;el.style.animation=sp.anim||sheetAnimation(sp.frames,sp.ms);el._sprite=sp;el.style.display="block";const img=box.querySelector("img");if(img)img.style.visibility="hidden"}
 // Players' runners: their chosen default horse with their silks, numbered for their lane.
 function applyRunnerSprites(v){document.body.classList.toggle("real-horses",realHorses());applyRails();
-  v.hs.forEach((hz,i)=>{if(!realLane(i))return;const lane=i+1,design=Number(hz.horse_design)||designForLane(lane),coat=cleanHorseCoat(hz.horse_coat)||REAL_DESIGN_COATS[(design-1)%12],silks=hz.silks||REAL_LANE_SILKS[(lane-1)%12];
+  v.hs.forEach((hz,i)=>{if(!realLane(i))return;const lane=i+1,design=Number(hz.horse_design)||designForLane(lane),coat=cleanHorseCoat(hz.horse_coat)||(Number(hz.horse_design)?REAL_DESIGN_COATS[(design-1)%12]:LANE_COATS[(lane-1)%LANE_COATS.length]),silks=hz.silks||REAL_LANE_SILKS[(lane-1)%12];
     realSprite(lane,silks,coat,"real").then(sp=>{if(V!==v||!realHorses())return;const L=$("#L"+i);if(L){L._calm=sp;L.classList.add("realrun")}showSheet(L?.querySelector(".hsprite"),sp);}).catch(()=>{})});
   v.hs.forEach((hz,i)=>{if(hz.ai||realLane(i))return;const lane=i+1,coat=cleanHorseCoat(hz.horse_coat),design=Number(hz.horse_design)||designForLane(lane);if(!hz.silks&&!coat&&design===designForLane(lane))return;
   runnerSprite(design,lane,hz.silks||null,coat).then(sp=>{if(V!==v)return;showSheet($("#L"+i)?.querySelector(".hsprite"),sp)}).catch(()=>{})})}
