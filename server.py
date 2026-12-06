@@ -198,6 +198,17 @@ def bend_simulate(room, upto=None, probe=None):
                 if ov:
                     pe[i].setdefault(fs, []).append((e, ov))
     base_ranks = [h.get("base_ranks", h["ranks"]) for h in horses]
+    sup = [dict() for _ in horses]                  # Super mode: frames where another horse's Whip / Spur pushes this horse down one rank
+    if room.get("super_mode") and events:
+        by_name = {h["name"]: h for h in horses}
+        for e in events:
+            if e.get("power") not in ("whip", "spur") or e.get("hold") is not None:
+                continue
+            for fs in range(max(0, int(e["start_frame"])), min(total, int(math.ceil(e["end_frame"])))):
+                for i, h in enumerate(horses):
+                    c = super_cost([e], by_name, h["name"], min(D - 1, fs // RACE_FPS), fs, fs + 1, count)
+                    if c:
+                        sup[i][fs] = sup[i].get(fs, 0.0) + c
     lane_no = [int(h.get("start_lane", i + 1)) for i, h in enumerate(horses)]
     idx = {h["name"]: i for i, h in enumerate(horses)}
     manual = {idx[n] for n in (bend.get("manual") or []) if n in idx}          # Auto is off: only presses move the horse
@@ -256,6 +267,7 @@ def bend_simulate(room, upto=None, probe=None):
             for ev, ov in pe[i].get(fr, ()):
                 shifted = event_rank(ev, base, count)
                 step += (base - shifted) * ov
+            step -= sup[i].get(fr, 0.0)
             if turn and not any(a <= fr < b for a, b in spurs[i]):
                 ex[i] = bend_extra(count, base, lane20[i] / M, beyond, strength)
                 step -= ex[i]
@@ -318,6 +330,29 @@ def event_rank(event, base, count):
     if event.get("hold") is not None:
         return min(base, max(0.0, min(count - 1.0, float(event["hold"]))))
     return max(0, min(count - 1, base + event["shift"]))
+
+
+def super_cost(events, by_name, name_i, f, start, end, count):
+    """Super mode: when another horse's Whip or Spur lifts it past this horse (this horse's rank is between the other
+    horse's new rank and its old one), this horse drops one rank for as long as the power lasts. Returns rank-frames."""
+    hi = by_name.get(name_i)
+    if hi is None:
+        return 0.0
+    base_i = hi.get("base_ranks", hi["ranks"])[f]
+    total = 0.0
+    for e in events:
+        if e.get("power") not in ("whip", "spur") or e["horse"] == name_i or e.get("hold") is not None:
+            continue
+        k = by_name.get(e["horse"])
+        if k is None:
+            continue
+        ov = power_event_overlap(events, e, start, end)
+        if not ov:
+            continue
+        base_k = k.get("base_ranks", k["ranks"])[f]
+        if event_rank(e, base_k, count) <= base_i < base_k:
+            total += ov
+    return total
 
 
 def spur_active(events, name, frame):
@@ -741,6 +776,7 @@ def apply_power_events(room):
     bend = result.get("bend")
     moves = bool(bend and bend.get("moves"))
     sim_extra = bend_simulate(room)[1] if moves else None
+    by_name_all = {h["name"]: h for h in result["horses"]}
     for hi, horse in enumerate(result["horses"]):
         base = horse.get("base_ranks", horse["ranks"])
         scores = []
@@ -764,6 +800,8 @@ def apply_power_events(room):
                 if overlap:
                     shifted = event_rank(event, base[f], count)
                     value += (shifted - base[f]) * overlap / RACE_FPS
+            if room.get("super_mode") and events:
+                value += super_cost(events, by_name_all, horse["name"], f, start, end, count) / RACE_FPS
             scores.append(round(value, 2))
         if bend:
             horse["bend_cost"] = round(cost, 2)
@@ -825,6 +863,7 @@ def current_race_positions(room, frame):
     distance = result["distance"]
     count = len(horses)
     positions = {horse["name"]: 0.0 for horse in horses}
+    by_name_cur = {horse["name"]: horse for horse in horses}
     events = room.get("power_events", [])
     if result.get("bend", {}).get("moves"):
         sim_pos = bend_simulate(room, frame)[0]
@@ -851,6 +890,8 @@ def current_race_positions(room, frame):
                 if overlap:
                     shifted = event_rank(event, base, count)
                     positions[horse["name"]] += (base - shifted) * overlap
+            if room.get("super_mode") and events:
+                positions[horse["name"]] -= super_cost(events, by_name_cur, horse["name"], furlong, frame_start, frame_start + 1, count)
     return positions
 
 
@@ -968,7 +1009,7 @@ def room_state(room, token):
     if AI_CATEGORY_INDEX:
         max_ai = min(max_ai, len(ai_category_candidates(room["distance"], room.get("ai_categories", []), human_names, room_human_stables(room))))
     field_size = (room.get("solo_horse_count", 1) if room.get("solo_mode") else len(room["players"])) + room["ai"]
-    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_beyond=bool(room.get("bend_beyond")), bend_moves=bool(room.get("bend_moves")), bend_strength=float(room.get("bend_strength", 1.0)), bend_tracks=sorted(BEND_TRACKS), bend_chute=bool(room.get("bend_chute")), push_on=bool(room.get("push_on")), power_anim=bool(room.get("power_anim", True)), push_len=float(room.get("push_len", 0.25)), push_loss=float(room.get("push_loss", 1)), bend_distances=(bend_distances(room.get("track"), BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"], BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
+    st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_beyond=bool(room.get("bend_beyond")), bend_moves=bool(room.get("bend_moves")), bend_strength=float(room.get("bend_strength", 1.0)), bend_tracks=sorted(BEND_TRACKS), bend_chute=bool(room.get("bend_chute")), push_on=bool(room.get("push_on")), power_anim=bool(room.get("power_anim", True)), super_mode=bool(room.get("super_mode", False)), push_len=float(room.get("push_len", 0.25)), push_loss=float(room.get("push_loss", 1)), bend_distances=(bend_distances(room.get("track"), BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"], BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
               points_enabled=bool(room.get("points_enabled", False)),
@@ -1491,6 +1532,12 @@ def api(path, d):
                 room["bend_chute"] = want_chute
                 add_room_message(room, "Room", ("↪ Long finish straight is ON: the last 5 furlongs leave the oval and run straight to the finish, with no bends and room to attack."
                                                  if want_chute else "↪ Long finish straight is OFF: the race finishes on the oval's own home straight."), "system")
+        if "super_mode" in d:
+            want_super = bool(d["super_mode"])
+            if want_super != bool(room.get("super_mode")):
+                room["super_mode"] = want_super
+                add_room_message(room, "Room", ("⚡ Super mode is ON: when a Spur or Whip lifts a horse past others, each horse it passes drops one rank for that time."
+                                                 if want_super else "⚡ Super mode is OFF."), "system")
         if "power_anim" in d:
             room["power_anim"] = bool(d["power_anim"])
         if "push_on" in d:
