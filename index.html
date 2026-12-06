@@ -632,7 +632,7 @@ function drawRaceTrackMap(){const v=V,cv=$("#tmapCv");if(!v||!cv||!UI.map)return
 // ===== TV camera on the turns (optional, looks only: who wins never changes) =====
 // When the leader reaches a turn the camera cuts to a painted turn: first horses running away into the bend, then coming
 // back toward the camera out of it. Pictures by ChatGPT; paths below are measured on them (1920x1080), in running order.
-const TV={scenes:["assets/backgrounds/turn-scene-1.png?v=1","assets/backgrounds/turn-scene-2.png?v=1"],sheets:{away:"assets/backgrounds/horse-turn-away.png?v=1",toward:"assets/backgrounds/horse-turn-toward.png?v=1"},
+const TV={scenes:["assets/backgrounds/turn-scene-1.png?v=1","assets/backgrounds/turn-scene-2.png?v=1"],sheets:{away:"assets/backgrounds/horse-turn-away.png?v=2",toward:"assets/backgrounds/horse-turn-toward.png?v=2"},
   // [x, y, half the track's width there]; the inside rail is on the horses' left
   paths:[[[520,1075,420],[1000,905,330],[1380,745,240],[1600,600,150],[1700,480,85],[1690,400,48]],
          [[760,402,34],[420,440,60],[190,560,120],[230,760,230],[640,950,340],[1250,1075,430]]],
@@ -641,14 +641,38 @@ const TV_IMG={},TV_SPR=new Map();
 function tvLoad(src){return TV_IMG[src]||(TV_IMG[src]=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("turn picture missing"));im.src=src}))}
 // one horse's sheet in its coat and silks: the jockey (the top 40% of the rider column under the helmet) gets the silks,
 // the rest of the grey horse is shaded in its coat colour; frames are drawn feet-down at the same spot
-function tvSprite(kind,coat,silks){const key=kind+"|"+JSON.stringify(coat)+"|"+JSON.stringify(silks);if(TV_SPR.has(key))return TV_SPR.get(key);
-  const p=tvLoad(TV.sheets[kind]).then(im=>{const F=400,sc=TV.sc,f=Math.round(F*sc),c=document.createElement("canvas");c.width=f*9;c.height=f;const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingQuality="high";
-    for(let k=0;k<9;k++){const gr=(TV.grow[kind]||{})[k]||1,w=f*gr;g.drawImage(im,k*F,0,F,F,k*f+(f-w)/2,(f-w)*379/400,w,w)}
-    const W=c.width,id=g.getImageData(0,0,W,f),d=id.data,body=COAT_RGB[coat?.body]||COAT_RGB.grey,J=silkRgb(silks?.jacket??1),Cp=silkRgb(silks?.cap??silks?.jacket??1),T=silkRgb(silks?.trousers??16),Sl=silkRgb(silks?.sleeves??silks?.jacket??1);
-    for(let k=0;k<9;k++){let y0=f,yb=0,hx=0;for(let y=0;y<f;y++)for(let x=0;x<f;x++){const a=d[(y*W+k*f+x)*4+3];if(a<100)continue;if(y<y0){y0=y;hx=x}if(y>yb)yb=y}const H=Math.max(1,yb-y0);
-      for(let y=0;y<f;y++)for(let x=0;x<f;x++){const q=(y*W+k*f+x)*4;if(d[q+3]<8)continue;const l=.299*d[q]+.587*d[q+1]+.114*d[q+2],v=(y-y0)/H,jock=v<.42&&x>hx-.24*H&&x<hx+.08*H;let col,sh;
-        if(jock&&(v<=.27?l>120:l>226)){col=v<.075?Cp:v>.27?T:(x<hx-.12*H?Sl:J);sh=Math.max(.5,Math.min(1.12,l/228))}else if(jock){continue}else{col=body;sh=Math.max(.35,Math.min(1.25,l/205))}
-        d[q]=Math.min(255,col[0]*sh);d[q+1]=Math.min(255,col[1]*sh);d[q+2]=Math.min(255,col[2]*sh)}}
+// one horse's sheet in its coat and silks, painted part by part from ChatGPT's colour map (same pixels as the picture):
+// red body, blue mane and tail, green lower legs, yellow hooves/socks, orange face, magenta saddle cloth,
+// cyan jacket, purple sleeves, white trousers, black cap, grey saddle and boots
+const TV_ZONE=[[255,0,0,"body"],[0,0,255,"mane"],[0,255,0,"legs"],[255,255,0,"hoof"],[255,128,0,"face"],[255,0,255,"cloth"],[0,255,255,"jacket"],[128,0,255,"sleeves"],[255,255,255,"trousers"],[0,0,0,"cap"],[128,128,128,"tack"]];
+function tvSprite(kind,coat,silks,cloth){coat=coat||HORSE_COAT_DEFAULT;const key=kind+"|"+JSON.stringify(coat)+"|"+JSON.stringify(silks)+"|"+cloth;if(TV_SPR.has(key))return TV_SPR.get(key);
+  const src=TV.sheets[kind],zsrc=src.replace(".png","-zones.png");
+  const p=Promise.all([tvLoad(src),tvLoad(zsrc)]).then(([im,zm])=>{const F=400,f=Math.round(F*TV.sc),W=f*9,mk=smooth=>{const c=document.createElement("canvas");c.width=W;c.height=f;const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingEnabled=smooth;g.imageSmoothingQuality="high";return [c,g]},[c,g]=mk(true),[zc,zg]=mk(false);
+    for(let k=0;k<9;k++){const gr=(TV.grow[kind]||{})[k]||1,w=f*gr,dx=k*f+(f-w)/2,dy=(f-w)*379/400;g.drawImage(im,k*F,0,F,F,dx,dy,w,w);zg.drawImage(zm,k*F,0,F,F,dx,dy,w,w)}
+    const id=g.getImageData(0,0,W,f),d=id.data,z=zg.getImageData(0,0,W,f).data,n=W*f,part=new Array(n),lum=new Float32Array(n),sum={},cnt={};
+    for(let i=0;i<n;i++){const q=i*4;if(d[q+3]<8)continue;lum[i]=.299*d[q]+.587*d[q+1]+.114*d[q+2];let best="body",bd=1e9;if(z[q+3]>40)for(const [r,gg,b,nm] of TV_ZONE){const e=(z[q]-r)**2+(z[q+1]-gg)**2+(z[q+2]-b)**2;if(e<bd){bd=e;best=nm}}part[i]=best;sum[best]=(sum[best]||0)+lum[i];cnt[best]=(cnt[best]||0)+1}
+    const mid=nm=>(sum[nm]||200*(cnt[nm]||1))/(cnt[nm]||1);
+    // per frame: where the cyan jacket ends (black under it is the jockey's back and seat), the green legs' height for stockings
+    const fr=[];for(let k=0;k<9;k++){let cy0=f,cy1=-1,ly0=f,ly1=-1;for(let y=0;y<f;y++)for(let x=k*f;x<(k+1)*f;x++){const pp=part[y*W+x];if(pp==="jacket"){cy0=Math.min(cy0,y);cy1=Math.max(cy1,y)}if(pp==="legs"){ly0=Math.min(ly0,y);ly1=Math.max(ly1,y)}}fr.push({cy0,cy1,ly0,ly1})}
+    const body=COAT_RGB[coat.body]||COAT_RGB.bay,mane=coat.mane==="same"?body:(MANE_RGB[coat.mane]||MANE_RGB.black),white=[246,244,238],blackL=MANE_RGB.black,hoofC=[58,50,44],pat=coat.pattern||"none",
+      J=silkRgb(silks?.jacket??1),Sl=silkRgb(silks?.sleeves??silks?.jacket??1),T=silkRgb(silks?.trousers??16),Cp=silkRgb(silks?.cap??silks?.jacket??1),CL=hexRgb(cloth||"#ffffff"),tack=[70,58,48];
+    for(let i=0;i<n;i++){const pp=part[i];if(!pp)continue;const q=i*4,x=i%W,y=(i-x)/W,F0=fr[Math.floor(x/f)];let col,s=lum[i]/mid(pp);
+      if(pp==="body"||pp==="face"){col=body;
+        if(pat==="leopard"){col=coatDapple(x,y)<.34?body:white}
+        else if(pat==="blanket"&&y<F0.ly0-.08*f){col=coatDapple(x,y)<.3?body:white}
+        else if(pat==="tobiano"&&coatNoise(x,y,22,3)>.56)col=white
+        else if(pat==="overo"&&y>F0.ly0-.16*f&&coatNoise(x,y,16,5)>.5)col=white
+        else if(pat==="sabino"&&y>F0.ly0-.06*f)col=white;
+        if(pp==="face"&&kind==="toward"&&coat.face!=="none"){const fx=(x%f)/f;if(Math.abs(fx-.5-(.02))<(coat.face==="blaze"?.035:coat.face==="stripe"?.015:.02)&&(coat.face!=="star"||y<f*.36))col=white}
+        s=pp==="face"?lum[i]/mid("body"):s}
+      else if(pp==="mane")col=mane;
+      else if(pp==="legs"){col=coat.legs==="black"?blackL:body;if(pat==="sabino"||(coat.socks==="stockings"&&y>F0.ly0+(F0.ly1-F0.ly0)*.55)||(coat.socks==="socks"&&y>F0.ly0+(F0.ly1-F0.ly0)*.8))col=white}
+      else if(pp==="hoof"){col=coat.socks!=="none"&&coat.socks?white:hoofC}
+      else if(pp==="cloth")col=CL;
+      else if(pp==="jacket")col=J;else if(pp==="sleeves"){if(kind==="toward"&&y>F0.cy1){col=body;s=lum[i]/mid("body")}else col=kind==="toward"?J:Sl}else if(pp==="trousers")col=T;
+      else if(pp==="cap"){if(F0.cy1>0&&y>F0.cy1){col=y<F0.cy1+(F0.cy1-F0.cy0+4)*1.2?J:T;s=lum[i]/mid("trousers")}else col=Cp}
+      else col=tack;
+      s=Math.max(.4,Math.min(1.35,s));d[q]=Math.min(255,col[0]*s);d[q+1]=Math.min(255,col[1]*s);d[q+2]=Math.min(255,col[2]*s)}
     g.putImageData(id,0,0);return {cv:c,f}});p.catch(()=>TV_SPR.delete(key));TV_SPR.set(key,p);return p}
 function tvPathAt(P,t){t=Math.max(0,Math.min(1,t));const n=P.length-1,u=t*n,i=Math.min(n-1,Math.floor(u)),a=P[i],b=P[i+1],r=u-i,x=a[0]+(b[0]-a[0])*r,y=a[1]+(b[1]-a[1])*r,hw=a[2]+(b[2]-a[2])*r,dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return {x,y,hw,nx:dy/l,ny:-dx/l}}
 // where the leader is in a turn: [which turn half 0/1, 0..1 through that half], or null on a straight
@@ -670,9 +694,9 @@ function drawTvTurn(v){let el=$("#tvTurn");const TS=trackShape(raceTrackKey());i
   let mx=960;if(hs.length){let sw=0,sx=0;for(const h of hs){sw+=h.hh;sx+=h.x*h.hh}mx=sx/sw}const want=Math.max(W-1920*sc,Math.min(0,W/2-mx*sc));
   if(v.tvK!==k||v.tvOx==null){v.tvK=k;v.tvOx=want}else v.tvOx+=(want-v.tvOx)*.08;const ox=v.tvOx;g.drawImage(img,ox,oy,1920*sc,1080*sc);
   hs.sort((a,b)=>a.y-b.y);for(const h of hs){const z=h.z,lane=h.i+1,coat=cleanHorseCoat(z.horse_coat)||(Number(z.horse_design)?REAL_DESIGN_COATS[(Number(z.horse_design)-1)%12]:LANE_COATS[(lane-1)%LANE_COATS.length]),silks=z.silks||REAL_LANE_SILKS[(lane-1)%12],
-      key=kind+"|"+JSON.stringify(coat)+"|"+JSON.stringify(silks),spr=TV_SPR.get(key);if(!spr||!spr.done){if(!spr)tvSprite(kind,coat,silks).then(r=>{TV_SPR.get(key).done=r});continue}
+      [cl,nc]=REAL_CLOTHS[(lane-1)%REAL_CLOTHS.length],key=kind+"|"+JSON.stringify(coat||HORSE_COAT_DEFAULT)+"|"+JSON.stringify(silks)+"|"+cl,spr=TV_SPR.get(key);if(!spr||!spr.done){if(!spr)tvSprite(kind,coat,silks,cl).then(r=>{const e=TV_SPR.get(key);if(e)e.done=r});continue}
     const r=spr.done,fr=Math.floor(now/(REAL_MS/9)+h.i*3)%9,size=h.hh*sc*(400/270),X=ox+h.x*sc,Y=oy+h.y*sc;g.drawImage(r.cv,fr*r.f,0,r.f,r.f,X-size/2,Y-size*(379/400),size,size);
-    if(size<70)continue;const [cl,nc]=REAL_CLOTHS[(lane-1)%REAL_CLOTHS.length],bw=Math.max(14,size*.07),by=Y-size*(379/400)+size*.18;g.fillStyle=cl;g.strokeStyle=z.name===me?"#ffe14d":"rgba(0,0,0,.5)";g.lineWidth=z.name===me?3:1;g.beginPath();g.roundRect?g.roundRect(X-bw/2,by-bw*.9,bw,bw*.8,3):g.rect(X-bw/2,by-bw*.9,bw,bw*.8);g.fill();g.stroke();
+    if(size<70)continue;const bw=Math.max(14,size*.07),by=Y-size*(379/400)+size*.5;g.fillStyle=cl;g.strokeStyle=z.name===me?"#ffe14d":"rgba(0,0,0,.5)";g.lineWidth=z.name===me?3:1;g.beginPath();g.roundRect?g.roundRect(X-bw/2,by-bw*.9,bw,bw*.8,3):g.rect(X-bw/2,by-bw*.9,bw,bw*.8);g.fill();g.stroke();
     g.fillStyle=nc;g.font=`bold ${Math.round(bw*.6)}px Arial,sans-serif`;g.textAlign="center";g.fillText(String(z.start_lane||lane),X,by-bw*.28)}}
 function viewHtml(R){let y=0;const look=TRACK_LOOKS[R?.track]||TRACK_LOOKS[S?.track]||TRACK_LOOKS.classic,wx=RACE_WEATHERS[R?.weather]||{},
     fil=(...f)=>{const v=f.filter(x=>x&&x!=="none").join(" ");return v?`;filter:${v}`:""},ls=LAYERS.map((hh,k)=>{let s="";const gr=RACE_GROUNDS[R?.ground||"firm"];if(look.top&&k<3){if(k===0)s=`<div class="layer" style="top:0;height:250px;background-image:url(${look.top});background-size:${TILE}px 250px${fil(wx.sky)}"></div>`}else if(gr&&k>=3&&k<6){if(k===3)s=`<div class="layer" style="top:${y}px;height:358px;background-image:url(${gr.img});background-size:${TILE}px 358px${fil(gr.calm,wx.ground)}"></div>`}else s=`<div class="layer" style="top:${y}px;height:${hh}px;background-image:url(assets/track/${k+1}.jpg)${fil(k<3?wx.sky:wx.ground)}"></div>`;y+=hh;return s}).join("");
