@@ -662,6 +662,23 @@ def make_roster_horse(horse_id, rnd, color, jockey_name=None, distance=12):
                 jockey=make_jockey(jname))
 
 
+# Limited training shift game: from the second race a player starts from last race's training and may move only
+# shift_limit points: first take points away (and lock), then give exactly as many back to other furlongs (and lock).
+# One restart from last race's training is allowed; the second try is locked for good.
+SHIFT_TRIES = 2
+
+
+def shift_base(room, player):
+    if not room.get("shift_mode") or room.get("solo_mode") or room.get("horse_mode", "own") != "own":
+        return None
+    base = player.get("last_plan")
+    return base if isinstance(base, list) and len(base) == room["distance"] and valid_plan(base, room["distance"]) else None
+
+
+def shift_reset(player):
+    player.update(shift_stage="down", shift_low=None, shift_tries=1)
+
+
 def player_ready(room, player):
     if room.get("solo_mode"):
         plans = player.get("solo_plans", [])
@@ -1042,6 +1059,7 @@ def room_state(room, token):
     st = dict(code=room["code"], phase=room["phase"], track=room.get("track", "classic"), bend_mode=bool(room.get("bend_mode")), bend_demo=bool(room.get("bend_demo")), bend_beyond=bool(room.get("bend_beyond")), bend_moves=bool(room.get("bend_moves")), bend_strength=float(room.get("bend_strength", 1.0)), bend_tracks=sorted(BEND_TRACKS), bend_chute=bool(room.get("bend_chute")), push_on=bool(room.get("push_on")), power_anim=bool(room.get("power_anim", True)), super_mode=bool(room.get("super_mode", False)), push_len=float(room.get("push_len", 0.25)), push_loss=float(room.get("push_loss", 1)), bend_distances=(bend_distances(room.get("track"), BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), bend_finish=(bend_finish(room.get("track"), room["distance"], BEND_CHUTE if room.get("bend_chute") else 0) if room.get("track") in BEND_TRACKS else None), ground=room.get("ground", "firm"), weather=room.get("weather", "auto"), look=room.get("look"), distance=room["distance"], ai=room["ai"], round=room["round"],
               solo_mode=bool(room.get("solo_mode")), solo_level=room.get("solo_level", 1), solo_horse_count=room.get("solo_horse_count", 1),
               change_horses_on_replay=bool(room.get("change_horses_on_replay", True)),
+              shift_on=bool(room.get("shift_mode", False)), shift_limit=int(room.get("shift_limit", 10)),
               points_enabled=bool(room.get("points_enabled", False)),
               pr_on=bool(room.get("pr_on", False)), pr_start=int(room.get("pr_start", 65)), pr=room.get("pr", {}) if room.get("pr_on") else {},
               pr_race=pr_info(room) if room.get("phase") == "done" else None,
@@ -1085,6 +1103,8 @@ def room_state(room, token):
                           ranks=h.get("ranks", []),
                           plan=h["plan"] if ((h["ai"] and not room.get("hide_ai_training", True)) or (not h["ai"] and not h.get("roster_id") and me and h["owner"] == me["name"])) else None, you=bool(me and not h["ai"] and h["owner"] == me["name"])) for h in lt["horses"]])
         st["your_last"] = me.get("last_plan") if me else None
+        base = shift_base(room, me) if me else None
+        st["your_shift"] = dict(base=base, stage=me.get("shift_stage") or "down", low=me.get("shift_low"), tries=me.get("shift_tries") or 1, max_tries=SHIFT_TRIES) if base else None
     if room["phase"] == "done":
         R = room["result"]
         hs = []
@@ -1640,6 +1660,21 @@ def api(path, d):
             room["hide_ai_training"] = bool(d["hide_ai_training"])
         if "change_horses_on_replay" in d and not room.get("solo_mode"):
             room["change_horses_on_replay"] = bool(d["change_horses_on_replay"])
+        if "shift_limit" in d and not room.get("solo_mode"):
+            try:
+                room["shift_limit"] = max(1, min(100, int(d["shift_limit"])))
+            except (TypeError, ValueError):
+                raise Err("The training shift limit must be a whole number from 1 to 100.")
+        if "shift_mode" in d and not room.get("solo_mode") and bool(d["shift_mode"]) != bool(room.get("shift_mode")):
+            room["shift_mode"] = bool(d["shift_mode"])
+            if room["shift_mode"]:
+                # everyone keeps the same horses; whoever already has a last race starts the shift from it
+                room["change_horses_on_replay"] = False
+                for p in room["players"]:
+                    shift_reset(p)
+                    if shift_base(room, p):
+                        p["plan"] = None
+            add_room_message(room, "Room", ("Limited training shift game is on: from the second race everyone may move only %d training points." % room.get("shift_limit", 10)) if room["shift_mode"] else "Limited training shift game is off.", "system")
         if "pr_on" in d and not room.get("solo_mode"):
             want_pr = bool(d["pr_on"])
             if want_pr != bool(room.get("pr_on")):
@@ -1759,10 +1794,53 @@ def api(path, d):
             me["plan"] = me["solo_plans"][0]
             return room_state(room, me["token"])
         if room.get("horse_mode", "own") != "own": raise Err("Training is automatic for the selected horse mode.")
+        if shift_base(room, me):
+            raise Err("Limited training shift game: take points away first, then give them back.")
         plan = d.get("plan")
         if not valid_plan(plan, room["distance"]):
             raise Err("A training needs exactly %d whole numbers that add up to 100." % room["distance"])
         me["plan"] = plan
+        return room_state(room, me["token"])
+    if path == "/api/shift":
+        if room["phase"] != "lobby":
+            raise Err("The race already started.")
+        base = shift_base(room, me)
+        if not base:
+            raise Err("The limited training shift is not on for you in this race.")
+        D, lim = room["distance"], int(room.get("shift_limit", 10))
+        stage, tries, action, plan = me.get("shift_stage") or "down", me.get("shift_tries") or 1, d.get("action"), d.get("plan")
+        whole = isinstance(plan, list) and len(plan) == D and all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 100 for x in plan)
+        if action == "down":
+            if stage != "down":
+                raise Err("The take-away is already locked.")
+            if not whole or any(plan[i] > base[i] for i in range(D)):
+                raise Err("Now you can only lower furlongs (no furlong above last race's training).")
+            taken = 100 - sum(plan)
+            if taken > lim:
+                raise Err("You can take away at most %d points; you took %d." % (lim, taken))
+            if taken == 0:
+                me.update(plan=base[:], shift_low=None, shift_stage="done")
+            else:
+                me.update(shift_low=plan[:], shift_stage="up")
+        elif action == "up":
+            low = me.get("shift_low")
+            if stage != "up" or not low:
+                raise Err("Take points away and lock that first.")
+            if not whole or any(plan[i] < low[i] for i in range(D)):
+                raise Err("Now you can only raise furlongs.")
+            if any(low[i] < base[i] and plan[i] != low[i] for i in range(D)):
+                raise Err("A furlong you lowered cannot be raised again.")
+            if sum(plan) != 100:
+                raise Err("Give back exactly the %d points you took away." % (100 - sum(low)))
+            me.update(plan=plan[:], shift_stage="done")
+        elif action == "restart":
+            if stage == "down":
+                raise Err("Nothing to restart yet.")
+            if tries >= SHIFT_TRIES:
+                raise Err("This was your last try: your training is locked for the race.")
+            me.update(plan=None, shift_low=None, shift_stage="down", shift_tries=tries + 1)
+        else:
+            raise Err("Unknown training shift action.")
         return room_state(room, me["token"])
     if path == "/api/start":
         if not host:
@@ -2007,6 +2085,7 @@ def api(path, d):
         room["last"] = dict(distance=R["distance"], horses=[dict(name=h["name"], stable=h.get("stable", ""), ai=h["ai"], owner=h["owner"], roster_id=h.get("roster_id"), position=h["position"], total=h["total"], ranks=h.get("ranks", []), plan=h["plan"]) for h in R["horses"]])
         for p in room["players"]:
             p["last_plan"] = p["plan"] if room.get("horse_mode") == "own" else None
+            shift_reset(p)
         if advance_solo_level:
             room["solo_level"] = room.get("solo_level", 1) + 1
             max_opponents = max(1, MAX_RUNNERS - room.get("solo_horse_count", 1))

@@ -162,6 +162,7 @@ sup.tb{font-size:10px;color:var(--acc2);font-weight:800}
 #rkb.hidden{display:none}#rkb div{padding:3px 9px;border-bottom:1px solid #0003}
 #rkb .rkb-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#573316;color:#fff;font-weight:800;cursor:grab;touch-action:none;z-index:1}
 #rkb .rkb-head button{border:0;border-radius:5px;padding:3px 8px;background:#eee2d4;color:#302010;font-weight:700;cursor:pointer;touch-action:manipulation}
+.shift-card input{width:52px;padding:4px;text-align:center}.shift-card td,.shift-card th{text-align:center;padding:3px 4px}.shift-card td.n{text-align:left;white-space:nowrap}
 .vctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;margin:6px 0}.vctl input[type=range]{width:110px;vertical-align:middle}.vctl input[type=number]{width:72px;padding:4px 6px}
 .vb button.wide{width:auto;border-radius:18px;padding:0 12px;font-size:13px}
 .wgate{position:absolute;pointer-events:none;display:none;z-index:0;background-repeat:no-repeat;background-size:100% 100%}
@@ -397,6 +398,25 @@ function randPlan(index=0){const D=S.distance,w=[...Array(D)].map(()=>Math.rando
 function flatPlan(index=0){const D=S.distance,b=Math.floor(100/D),r=Array(D).fill(b);for(let i=0;i<100-b*D;i++)r[i]++;fill(r,index)}
 function clearPlan(index){if(S?.solo_mode){for(let i=0;i<S.solo_horse_count;i++)fill(Array(S.distance).fill(0),i)}else fill(Array(S.distance).fill(0))}
 function fill(r,index=0){const form=S?.solo_mode?document.querySelector(`.plan[data-plan-index="${index}"]`):document.querySelector(".plan");form?.querySelectorAll("input").forEach((i,k)=>i.value=r[k]);if(S?.solo_mode){planDraft=Array.from({length:S.solo_horse_count},(_,i)=>curPlan(i))}else planDraft=r;updTot(index)}
+// ----- Limited training shift game: take away up to the limit (lock), then give the same amount to other furlongs (lock) -----
+function setShiftMode(){const lim=Math.max(1,Math.min(100,Math.round(+($("#shiftLim")?.value)||10)));act("/api/settings",{distance:S.distance,ai:+$("#ai").value,shift_mode:$("#shiftOn").checked,shift_limit:lim})}
+function shiftVals(){return [...document.querySelectorAll(".shift-in")].map(i=>parseInt(i.value||"0",10)||0)}
+function shiftCardMarkup(){const z=S.your_shift,D=S.distance,b=z.base,st=z.stage,lim=S.shift_limit||10,low=z.low||b,fin=st==="done"?(S.your_plan||b):null,last=z.tries>=z.max_tries;
+  const cell=(i)=>{if(st==="done")return `<b>${fin[i]}</b>`;if(st==="down")return `<input class="shift-in" type="number" inputmode="numeric" min="0" max="${b[i]}" value="${b[i]}" oninput="shiftUpd()">`;
+    return low[i]<b[i]?`<input class="shift-in" type="number" value="${low[i]}" disabled title="You lowered this furlong">`:`<input class="shift-in" type="number" inputmode="numeric" min="${low[i]}" max="100" value="${low[i]}" oninput="shiftUpd()">`};
+  const step=st==="down"?`<b>Step 1 · Take away:</b> lower any furlongs, at most ${lim} points in total, then lock.`:st==="up"?`<b>Step 2 · Give back:</b> raise other furlongs by exactly the ${100-low.reduce((a,c)=>a+c,0)} points you took away, then lock. Lowered furlongs stay as they are.`:`<b>✓ Locked.</b> This training runs in the race.${last?" It was your last try, so it is final.":" Don't like it? Restart once from last race's training."}`;
+  return `<div class="card shift-card"><h2>🔒 Limited training shift (${D} furlongs · max ${lim} points) · try ${z.tries} of ${z.max_tries}</h2><p>${step}</p>
+    <div class="scroll"><table><tr><th>Furlong</th>${b.map((_,i)=>`<th>${i+1}</th>`).join("")}</tr><tr><td class="n">Last race</td>${b.map(v=>`<td>${v}</td>`).join("")}</tr><tr><td class="n">${st==="done"?"This race":"New"}</td>${b.map((_,i)=>`<td class="shift-td">${cell(i)}</td>`).join("")}</tr><tr><td class="n">Change</td>${b.map((_,i)=>`<td id="shd${i}" class="mut"></td>`).join("")}</tr></table></div>
+    <div class="row" style="margin-top:10px"><span id="shiftTot" class="tot"></span>
+    ${st==="down"?`<button id="shiftLock" onclick="shiftSend('down')">🔒 Lock take-away</button>`:st==="up"?`<button id="shiftLock" onclick="shiftSend('up')">🔒 Lock give-back</button>`:""}
+    ${st!=="down"&&!last?`<button class="sec" onclick="shiftSend('restart')">↺ Restart from last training (try 2 of ${z.max_tries})</button>`:""}</div>
+    <p class="mut">Nobody else can see your training.</p></div>`}
+function shiftUpd(){const z=S?.your_shift;if(!z)return;const b=z.base,st=z.stage,lim=S.shift_limit||10,low=z.low||b,fin=st==="done"?(S.your_plan||b):null,v=fin||shiftVals(),btn=$("#shiftLock"),tot=$("#shiftTot");
+  v.forEach((x,i)=>{const e=$("#shd"+i);if(e){const d=x-b[i];e.textContent=d?(d>0?"+"+d:String(d)):"";e.style.color=d>0?"#1b7f4a":d<0?"#c9302c":""}});
+  if(st==="down"){const taken=100-v.reduce((a,c)=>a+c,0),ok=v.every((x,i)=>x>=0&&x<=b[i])&&taken>=0&&taken<=lim;if(tot){tot.textContent=`Taken away: ${taken} / ${lim}`;tot.className="tot "+(ok?"good":"bad")}if(btn){btn.disabled=!ok;btn.textContent=ok&&taken===0?"🔒 Keep last training":"🔒 Lock take-away"}}
+  else if(st==="up"){const need=100-low.reduce((a,c)=>a+c,0),given=v.reduce((a,c)=>a+c,0)-low.reduce((a,c)=>a+c,0),ok=v.every((x,i)=>x>=low[i])&&given===need;if(tot){tot.textContent=`Given back: ${given} / ${need}`;tot.className="tot "+(ok?"good":"bad")}if(btn)btn.disabled=!ok}
+  else if(tot){tot.textContent="100 / 100";tot.className="tot good"}}
+function shiftSend(action){act("/api/shift",action==="restart"?{action}:{action,plan:shiftVals()})}
 function submitPlan(){if(S?.solo_mode){const plans=Array.from({length:S.solo_horse_count},(_,i)=>curPlan(i));planDraft=plans;act("/api/plan",{plans});return}const p=curPlan();planDraft=p;act("/api/plan",{plan:p})}
 
 const FPS=50,BASE=51,RUNON=10,LAYERS=[90,70,90,280,47,31,120],TILE=2518;
@@ -1681,6 +1701,7 @@ function draw(){
       <label class="ai-power-option"><input id="hideAiTraining" type="checkbox" ${S.hide_ai_training?"checked":""} ${S.host&&!S.solo_mode?`onchange="setHideAiTraining()"`:"disabled"}> Hide AI training plans (default)</label>
       <p class="mut">${S.solo_mode?"Opponent training is always hidden in this challenge. Use the race results to adjust your plans.":"When hidden, AI training values stay private for everyone. The game still uses them to score the race."}</p>
       ${!S.solo_mode?`<label>Horses after Race Again <select id="replayHorseMode" onchange="setReplayHorseMode()" ${S.host?"":"disabled"}><option value="change" ${S.change_horses_on_replay?"selected":""}>Change AI / random horses</option><option value="keep" ${S.change_horses_on_replay?"":"selected"}>Keep the same horses</option></select></label><p class="mut">When changing is on, AI horses get a new lineup; Random horse mode also gives players new random horses. Named horses and horses players chose stay the same.</p>`:""}
+      ${!S.solo_mode?`<label class="ai-power-option" title="Optional. From the second race every player starts from their last training and may move only this many points: first take points away and lock, then give exactly as many back to other furlongs and lock. One restart is allowed."><input id="shiftOn" type="checkbox" ${S.shift_on?"checked":""} ${S.host?`onchange="setShiftMode()"`:"disabled"}> 🔒 Limited training shift game: from the 2nd race everyone keeps the same horse and may move only</label> <label class="ai-power-option"><input id="shiftLim" type="number" min="1" max="100" step="1" value="${S.shift_limit||10}" style="width:70px" ${S.host?`onchange="setShiftMode()"`:"disabled"}> training points per race (default 10)</label>${S.shift_on?`<p class="mut">Race 1: everyone writes a training as usual. From race 2: take points away and lock, then give the same amount to other furlongs and lock. One restart from last training is allowed; the second try is final. AI horses stay the same. If the distance changes, everyone writes a new training.</p>`:""}`:""}
       ${!S.solo_mode?`<label class="ai-power-option"><input id="pointsEnabled" type="checkbox" ${S.points_enabled?"checked":""} ${S.host?`onchange="setPointsEnabled()"`:"disabled"}> Enable room points</label><p class="mut">Each human earns 1 point for every horse that finishes behind them, including AI. Last place gets 0. Room totals add up across races.</p>`:""}
       ${S.roster_available&&!S.solo_mode?`<label>Horse choice for everyone <select id="horseMode" onchange="setHorseMode()" ${S.host?"":"disabled"}><option value="own" ${S.horse_mode==="own"?"selected":""}>Own named horse + choose training</option><option value="random" ${S.horse_mode==="random"?"selected":""}>Random roster horse (training stays secret)</option><option value="choose" ${S.horse_mode==="choose"?"selected":""}>Each player chooses a roster horse</option></select></label>`:""}
       <label>🏟️ Track <select id="raceTrack" ${S.host?`onchange="setRaceTrack()"`:"disabled"}>${trackOptionsMarkup(S.track||"classic")}</select></label>${trackMapMarkup()}
@@ -1729,6 +1750,9 @@ function draw(){
       h+=(S.your_horses||[]).map((horse,i)=>{const vals=plans[i],max=Math.max(1,...vals.map(v=>Number(v)||0));return `<div class="card"><h2><span class="dot" style="background:${horse.color}"></span> ${esc(horse.name)} · training (${D} furlongs)</h2><p class="mut">Private plan · total must be 100</p><div class="training-bars" id="trainingBars_${i}">${vals.map((v,f)=>{const q=Math.max(0,Number(v)||0);return `<div class="training-bar" title="Furlong ${f+1}: ${q} points"><i style="height:${q?Math.max(2,q/max*42):0}px"></i></div>`}).join("")}</div><div class="plan" data-plan-index="${i}">${vals.map((v,f)=>`<div><label>${f+1}</label><input type="number" inputmode="numeric" min="0" max="100" value="${v}" oninput="updTot(${i})"></div>`).join("")}</div><div class="row" style="margin-top:10px"><span id="tot_${i}" class="tot">${vals.reduce((a,b)=>a+b,0)} / 100</span><button class="sec" onclick="randPlan(${i})">Random</button><button class="sec" onclick="flatPlan(${i})">Even</button><button class="sec" onclick="clearPlan(${i})">Clear</button></div></div>`}).join("");
       const ready=(S.your_plans||[]).length===S.solo_horse_count&&(S.your_plans||[]).every(p=>p&&p.length===D&&p.reduce((a,b)=>a+b,0)===100);
       h+=`<div class="card"><button id="sub" onclick="submitPlan()">${ready?"Update my trainings":"Save all trainings"}</button><span class="mut">${ready?"Saved. You can still adjust plans before racing.":"Enter a plan for every horse before starting."}</span><p class="mut">Each plan is a separate 100-point allocation across the furlongs.</p></div>`;
+    }else if(S.horse_mode==="own"&&S.your_shift){
+      const YH=S.your_horse;if(YH)h+=`<div class="card"><h2><span class="dot" style="background:${YH.color}"></span>${esc(YH.name)} <small class="mut">· ${esc(YH.style)} · jockey ${esc(YH.jockey)}</small></h2><p class="mut">Same horse as last race.</p></div>`;
+      h+=shiftCardMarkup();
     }else if(S.horse_mode==="own"){
       const vals=planDraft&&planDraft.length===D?planDraft:(S.your_plan||Array(D).fill(0)),trainingMax=Math.max(1,...vals.map(v=>Number(v)||0));
       const YH=S.your_horse,eff=YH?YH.speeds.map((v,i)=>v+YH.jspeeds[i]):[],mx=Math.max(1,...eff),mn=Math.min(...eff,mx);
@@ -1765,7 +1789,7 @@ function draw(){
   h+=`<div class="err">${esc(err)}</div>`;a.innerHTML=h;syncSilksEditor();drawLobbyTrackMaps();refreshRoomChat();if(S.phase==="lobby")previewPowerEffects();
   if(pendingView){const p=pendingView;pendingView=null;startView(p[0],p[1],S.rc)}else{cancelAnimationFrame(vraf);V=null}
   applyRaceOnlyView();
-  if(S.phase==="lobby"){updTot();autoTraining()}
+  if(S.phase==="lobby"){updTot();shiftUpd();autoTraining()}
 }
 function loop(){if(session&&!document.hidden&&!powerPendingKind&&!quietPollInFlight)tickQuiet();setTimeout(loop,1500)}
 async function tickQuiet(){
